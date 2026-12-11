@@ -23,13 +23,19 @@ RUN npm run build
 # automatically during install based on the build platform.
 FROM node:20-slim
 # AliLab: use official Debian repositories over HTTPS and retry transient network failures.
+# Slim may lack a system CA bundle. Bootstrap APT with Node's bundled Mozilla roots,
+# then install Debian's managed CA package without disabling TLS verification.
 RUN set -eu; \
     for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
       if [ -f "$f" ]; then sed -i 's|http://deb.debian.org/|https://deb.debian.org/|g' "$f"; fi; \
     done; \
     printf 'Acquire::Retries "3";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-alilab-network; \
-    apt-get update -o APT::Update::Error-Mode=any; \
-    apt-get install -y --no-install-recommends python3 build-essential; \
+    node -e 'process.stdout.write(require("node:tls").rootCertificates.join("\n") + "\n")' > /tmp/alilab-bootstrap-ca.pem; \
+    chmod 644 /tmp/alilab-bootstrap-ca.pem; \
+    test -s /tmp/alilab-bootstrap-ca.pem; \
+    apt-get -o Acquire::https::CAInfo=/tmp/alilab-bootstrap-ca.pem -o APT::Update::Error-Mode=any update; \
+    apt-get -o Acquire::https::CAInfo=/tmp/alilab-bootstrap-ca.pem install -y --no-install-recommends ca-certificates python3 build-essential; \
+    rm -f /tmp/alilab-bootstrap-ca.pem; \
     rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY server/package*.json ./
