@@ -1,0 +1,26 @@
+# Local development only; build the checked-out source rather than upstream latest.
+name: alilab-nutrition-dev
+services:
+  nutrition:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: alilab-nutrition:dev
+    ports:
+      - "127.0.0.1:3002:3001"
+    environment:
+      DB_PATH: /data/db/nutritrace.db
+      UPLOADS_PATH: /data/uploads
+      JWT_SECRET: "${JWT_SECRET:?Generate a development JWT_SECRET in .env.local}"
+      TOKEN_ENC_KEY: "${TOKEN_ENC_KEY:?Generate a development TOKEN_ENC_KEY in .env.local}"
+      TZ: Asia/Tehran
+      UPDATE_CHECK: "off"
+      INSECURE_COOKIES: "1"
+      LOG_LEVEL: info
+    volumes:
+      - db:/data/db
+      - uploads:/data/uploads
+    restart: unless-stopped
+volumes:
+  db:
+  uploads:
