@@ -22,9 +22,15 @@ RUN npm run build
 # (Raspberry Pi 4 / 5). npm picks the right @duckdb/node-bindings-linux-<arch>
 # automatically during install based on the build platform.
 FROM node:20-slim
-RUN apt-get update \
- && apt-get install -y --no-install-recommends python3 build-essential \
- && rm -rf /var/lib/apt/lists/*
+# AliLab: use official Debian repositories over HTTPS and retry transient network failures.
+RUN set -eu; \
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+      if [ -f "$f" ]; then sed -i 's|http://deb.debian.org/|https://deb.debian.org/|g' "$f"; fi; \
+    done; \
+    printf 'Acquire::Retries "3";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-alilab-network; \
+    apt-get update -o APT::Update::Error-Mode=any; \
+    apt-get install -y --no-install-recommends python3 build-essential; \
+    rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY server/package*.json ./
 RUN npm install --omit=dev
