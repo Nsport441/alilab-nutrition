@@ -18,6 +18,13 @@
     </div>
     <div class="setting-divider"></div>
     <div class="about-desc">
+      <strong>AliLab Nutrition</strong> — developed by AliLab, based on the open-source NutriTrace project.
+      This development version is not a validated clinical product.
+      <a href="https://github.com/Nsport441/alilab-nutrition/tree/alilab-dev" target="_blank" rel="noopener" class="about-link">AliLab development source</a>
+      (AGPL-3.0).
+    </div>
+    <div class="setting-divider"></div>
+    <div class="about-desc">
       Trace Every Bite — Personal Nutrition Tracker. NutriTrace is a self-hosted nutrition,
       wellness, and fitness tracker built for privacy. Your data lives on your server, not
       in the cloud. Features food diary, wellness integrations (Fitbit, Garmin, Withings,
