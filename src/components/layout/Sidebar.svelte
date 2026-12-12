@@ -121,7 +121,7 @@
   >
     <!-- App branding -->
     <div class="sidebar-brand">
-      <img class="brand-icon" src={iconUrl('/icons/logo.png')} alt="NutriTrace" />
+      <img class="brand-icon" src={iconUrl('/icons/alilab-nutrition-192.png')} alt="AliLab Nutrition" />
       <div class="brand-text">
         <span class="brand-name">AliLab Nutrition</span>
         <span class="brand-tagline">Personal Nutrition Tracker</span>
@@ -225,11 +225,11 @@
     padding: 20px 20px 16px;
   }
   .brand-icon {
-    width: 44px;
-    height: 44px;
+    width: 52px;
+    height: 52px;
     border-radius: 10px;
     flex-shrink: 0;
-    filter: drop-shadow(0 2px 8px rgba(79,255,176,0.3));
+    object-fit: contain;
   }
   .brand-text { display: flex; flex-direction: column; gap: 2px; }
   .brand-name {

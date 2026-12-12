@@ -14,7 +14,7 @@
   import { validatePassword, passwordStrength } from '../lib/validation.js';
   import { showError } from '../stores/toast.js';
   import { decimalInput, parseDecimal } from '../lib/decimal-input.js';
-  import { isNative, getServerUrl, apiUrl } from '../lib/platform.js';
+  import { isNative, getServerUrl, apiUrl, iconUrl } from '../lib/platform.js';
   import Toggle from '../components/settings/Toggle.svelte';
   import DateInput from '../components/ui/DateInput.svelte';
 
@@ -589,7 +589,7 @@
       <!-- ── Welcome ── -->
       {:else if currentStepName === 'welcome'}
         <div class="step-hero">
-          <div class="logo-icon">🥗</div>
+          <img class="logo-icon" src={iconUrl('/icons/alilab-nutrition-192.png')} alt="AliLab Nutrition" />
           <h1 class="step-title">{$_('wizard.welcome.title')}</h1>
           <p class="step-desc">{$_('wizard.welcome.desc')}</p>
           {#if !(_forceAccountCreation && !$userMgmtActive)}
@@ -1062,7 +1062,7 @@
     gap: 20px; text-align: center; padding: 24px 0;
   }
   .step-hero.compact { flex: 0; padding: 8px 0 0; }
-  .logo-icon { font-size: 72px; line-height: 1; }
+  .logo-icon { width: 88px; height: 88px; border-radius: 20px; object-fit: contain; }
   .hero-icon { font-size: 48px; color: var(--accent); }
   .step-title { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
   .step-desc  { font-size: 16px; color: var(--text-2); line-height: 1.6; max-width: 320px; }

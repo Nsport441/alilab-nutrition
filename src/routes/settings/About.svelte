@@ -7,7 +7,7 @@
 <div class="section-body">
   <div class="card settings-card">
     <div class="about-hero">
-      <img src={iconUrl('/icons/logo.png')} alt="NutriTrace" class="about-icon" />
+      <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt="AliLab Nutrition" class="about-icon" />
       <div>
         <div class="about-name">AliLab Nutrition</div>
         <div class="about-version text-3 text-sm">
