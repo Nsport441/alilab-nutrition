@@ -142,6 +142,21 @@
 /* --- Accent color palettes (data-accent attribute) --- */
 /* mint = default, no override needed */
 
+/* AliLab Brand System v1.0 — opt-in accent palette.
+   Keep semantic and nutrient-specific colors independent. */
+[data-accent="alilab"] {
+  --accent:      #15F7CC;
+  --accent-2:    #0788FA;
+  --accent-dim:  rgba(21, 247, 204, 0.15);
+  --accent-text: #071C39;
+}
+[data-theme="light"][data-accent="alilab"] {
+  --accent:      #084995;
+  --accent-2:    #02245C;
+  --accent-dim:  rgba(8, 73, 149, 0.12);
+  --accent-text: #FFFFFF;
+}
+
 [data-accent="blue"] {
   --accent:      #4FC3F7;
   --accent-2:    #7986CB;

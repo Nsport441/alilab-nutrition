@@ -13,6 +13,7 @@
   function set(key, value) { DB.setSetting(key, value); scheduleSave(key, value); }
 
   const ACCENT_COLORS = [
+    { value: 'alilab', label: 'AliLab', dark: '#15F7CC', light: '#084995' },
     { value: 'mint',   label: 'Mint',   dark: '#4FFFB0', light: '#00C47A' },
     { value: 'blue',   label: 'Blue',   dark: '#4FC3F7', light: '#0277BD' },
     { value: 'red',    label: 'Red',    dark: '#FF7070', light: '#D93025' },

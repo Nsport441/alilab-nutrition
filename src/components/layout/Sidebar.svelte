@@ -124,7 +124,7 @@
       <img class="brand-icon" src={iconUrl('/icons/logo.png')} alt="NutriTrace" />
       <div class="brand-text">
         <span class="brand-name">AliLab Nutrition</span>
-        <span class="brand-tagline">Trace Every Bite — Personal Nutrition Tracker</span>
+        <span class="brand-tagline">Personal Nutrition Tracker</span>
       </div>
     </div>
 

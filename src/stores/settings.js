@@ -715,6 +715,7 @@ function _accentToHex(value) {
   // Names match ACCENT_COLORS in Settings.svelte's picker; both files
   // must stay in sync when accents are added.
   const NAMED = {
+    alilab: '#084995',
     mint:   '#4FFFB0', blue:  '#4FC3F7', red:    '#FF7070',
     purple: '#CE93D8', orange:'#FFB547', teal:   '#4DD0E1',
     pink:   '#F48FB1', yellow:'#FFF176', indigo: '#9FA8DA',
