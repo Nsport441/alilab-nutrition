@@ -194,7 +194,7 @@
   <div class="login-card card">
     <div class="login-logo">
       <img src={iconUrl('/icons/logo.png')} alt="NutriTrace" class="logo-img" />
-      <h1 class="login-title">NutriTrace</h1>
+      <h1 class="login-title">AliLab Nutrition</h1>
       <p class="text-3 text-sm">{$_('login.subtitle')}</p>
     </div>
 

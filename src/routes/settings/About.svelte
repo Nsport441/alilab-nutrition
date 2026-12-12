@@ -9,7 +9,7 @@
     <div class="about-hero">
       <img src={iconUrl('/icons/logo.png')} alt="NutriTrace" class="about-icon" />
       <div>
-        <div class="about-name">NutriTrace</div>
+        <div class="about-name">AliLab Nutrition</div>
         <div class="about-version text-3 text-sm">
           {APP_VERSION}
           <span class="platform-tag">{isNative ? 'Android' : 'PWA'}</span>
@@ -70,7 +70,7 @@
     </div>
     <div class="setting-divider"></div>
     <div class="about-desc" style="font-size:11px;color:var(--text-3);line-height:1.5">
-      <strong>Disclaimer.</strong> NutriTrace is not medical, health, or nutrition-professional
+      <strong>Disclaimer.</strong> AliLab Nutrition is not medical, health, or nutrition-professional
       software. It does not provide medical advice, diagnosis, treatment, or personalized nutrition
       prescriptions. Food entries, calorie and macro tracking, Trace AI suggestions, Smart Log
       parsing, Scan Label output, Goal Insights, Adaptive TDEE recommendations, wellness scores

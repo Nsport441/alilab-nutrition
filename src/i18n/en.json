@@ -427,7 +427,7 @@
     "no_signin_methods": "No sign-in methods available. Ask your administrator.",
     "biometric": {
       "sign_in_button": "Sign In with Biometric",
-      "prompt": "Sign in to NutriTrace",
+      "prompt": "Sign in to AliLab Nutrition",
       "no_saved": "No saved sign-in. Please use your password once first.",
       "expired": "Your saved sign-in expired. Use your password to sign in.",
       "failed": "Biometric sign-in failed. Use your password instead."
@@ -556,7 +556,7 @@
       "finish": "Finish"
     },
     "welcome": {
-      "title": "Welcome to NutriTrace",
+      "title": "Welcome to AliLab Nutrition",
       "desc": "Your personal nutrition tracker. Let's get you set up in about a minute."
     },
     "name": {
@@ -566,9 +566,9 @@
     },
     "usermgmt": {
       "create_account_title": "Create Your Account",
-      "create_account_desc": "Set up your admin account to secure your NutriTrace instance. You can invite other users later from Settings.",
+      "create_account_desc": "Set up your admin account to secure your AliLab Nutrition instance. You can invite other users later from Settings.",
       "multi_user_title": "Multi-User Support",
-      "multi_user_desc": "NutriTrace can run in single-user mode (default) or multi-user mode with separate logins and password resets. You can always enable this later in Settings.",
+      "multi_user_desc": "AliLab Nutrition can run in single-user mode (default) or multi-user mode with separate logins and password resets. You can always enable this later in Settings.",
       "enable_toggle": "Enable user accounts",
       "enable_toggle_hint": "Each user gets their own food diary, settings, and profile",
       "admin_section": "Admin Account",
@@ -2321,7 +2321,7 @@
     "verifying": "Verifying invite…",
     "invalid_link": "This invite link is invalid or has expired. Ask your admin for a new one.",
     "success": "Account created! Redirecting…",
-    "intro": "You've been invited to NutriTrace. Choose a username and password to get started.",
+    "intro": "You've been invited to AliLab Nutrition. Choose a username and password to get started.",
     "intro_with_email": "You were invited as <strong>{email}</strong>. Choose a username and password to get started.",
     "username_label": "Username *",
     "username_placeholder": "Choose a username",

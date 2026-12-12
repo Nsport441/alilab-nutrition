@@ -103,9 +103,9 @@ export default defineConfig({
         ]
       },
       manifest: {
-        name: 'NutriTrace',
-        short_name: 'NutriTrace',
-        description: 'Trace Every Bite — Personal Nutrition Tracker',
+        name: 'AliLab Nutrition',
+        short_name: 'AliLab Nutri',
+        description: 'AliLab Nutrition — personal nutrition tracking, based on NutriTrace',
         theme_color: '#0A0B0F',
         background_color: '#0A0B0F',
         display: 'standalone',

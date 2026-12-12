@@ -482,7 +482,7 @@
       </div>
       <span class="material-symbols-rounded wizard-done-icon">emoji_events</span>
       <h2 class="wizard-done-title">You're All Set!</h2>
-      <p class="wizard-done-sub">Welcome to NutriTrace. Loading your diary…</p>
+      <p class="wizard-done-sub">Welcome to AliLab Nutrition. Loading your diary…</p>
     </div>
   {:else}
   <!-- Skip button -->
