@@ -1,4 +1,7 @@
 <script>
+  import { _ } from 'svelte-i18n';
+  import { calendarParts, formatDiaryDate } from '../../lib/regional-format.js';
+  import { locale } from 'svelte-i18n';
   /**
    * Diary → week strip (Phase 6 desktop redesign).
    *
@@ -23,29 +26,6 @@
   import { Nutrition } from '../../lib/nutrition.js';
   import { disableAnimations, dateFormat } from '../../stores/settings.js';
 
-  // Mirrors Diary.svelte's formatDateSub — respects the user's
-  // Settings → Regional → Date Format preference (ISO / US / EU /
-  // natural). Kept inline here because there's no shared date-format
-  // helper in src/lib/ yet; if a third consumer shows up, extract.
-  function _formatIsoForUser(iso, fmt) {
-    if (!iso) return '';
-    const dt = new Date(iso + 'T12:00:00');
-    fmt = fmt || 'ISO';
-    if (fmt === 'US') {
-      const m  = String(dt.getMonth() + 1).padStart(2, '0');
-      const dy = String(dt.getDate()).padStart(2, '0');
-      return `${m}/${dy}/${dt.getFullYear()}`;
-    }
-    if (fmt === 'EU') {
-      const m  = String(dt.getMonth() + 1).padStart(2, '0');
-      const dy = String(dt.getDate()).padStart(2, '0');
-      return `${dy}/${m}/${dt.getFullYear()}`;
-    }
-    if (fmt === 'natural') {
-      return dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-    }
-    return iso;   // ISO / fallback
-  }
 
   export let currentDate     = localDateStr();
   export let calorieGoal     = 2000;               // base goal (fixed / adaptive result). Per-day dynamic + activity overrides layer on top.
@@ -88,7 +68,10 @@
 
   // Full weekday names — desktop has plenty of room. If a narrower
   // rail size is ever added, swap this to a short/abbreviated set.
-  const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  $: weekStart = $locale === 'fa' ? 6 : 0;
+  $: calendar = $dateFormat === 'persian' ? 'persian' : 'gregory';
+  $: weekdays = new Intl.DateTimeFormat($locale || 'en', { weekday: 'long' });
+  $: dayNumber = new Intl.NumberFormat($locale || 'en', { useGrouping: false });
 
   let byDate = new Map();      // iso → { kcal, protein, carbs, fat, water_ml, items }
   let goalByDate = new Map();  // iso → per-day resolved calorie goal (base + dynamic + activity per day)
@@ -141,14 +124,14 @@
   // Return the 7 iso dates of the calendar week containing anchorIso
   // (Sunday through Saturday). Extracted from the previous inline logic
   // because both the strip derivation AND _loadWeekAdjustments need it.
-  function _weekIsos(anchorIso) {
+  function _weekIsos(anchorIso, firstDay) {
     const anchor = anchorIso ? new Date(anchorIso + 'T12:00:00') : new Date();
-    const sunday = new Date(anchor);
-    sunday.setDate(anchor.getDate() - anchor.getDay());
+    const start = new Date(anchor);
+    start.setDate(anchor.getDate() - ((anchor.getDay() - firstDay + 7) % 7));
     const out = [];
     for (let i = 0; i < 7; i++) {
-      const dt = new Date(sunday);
-      dt.setDate(sunday.getDate() + i);
+      const dt = new Date(start);
+      dt.setDate(start.getDate() + i);
       out.push(localDateStr(dt));
     }
     return out;
@@ -163,7 +146,7 @@
   // relative to the diary I'm viewing, not to real-life today.
   $: today = localDateStr();
   $: strip = (() => {
-    const isos = _weekIsos(currentDate);
+    const isos = _weekIsos(currentDate, weekStart);
     const out = [];
     for (const iso of isos) {
       const dt = new Date(iso + 'T12:00:00');
@@ -180,8 +163,8 @@
       const active = activeByDate.get(iso) ?? 0;
       out.push({
         iso,
-        dow: DOW[dt.getDay()],
-        dnum: dt.getDate(),
+        dow: weekdays.format(dt),
+        dnum: dayNumber.format(calendarParts(dt, calendar).day),
         kcal,
         goal,
         pct,
@@ -274,7 +257,7 @@
       return;
     }
     const mySeq = ++_adjustmentsSeq;
-    const dates = _weekIsos(currentDate);
+    const dates = _weekIsos(currentDate, weekStart);
     let activitySums = dates.map(() => ({ effective: 0 }));
     let dynamicOuts  = dates.map(() => ({ calories_out: null }));
     try {
@@ -315,10 +298,10 @@
   // parent bumps refreshKey (activity + food edits), or when any of
   // the mode / policy / toggle props change upstream. Cheap when
   // neither adjustment is active — the function early-returns.
-  $: currentDate, refreshKey, adjustFromActivity, activityPolicy, calorieGoalMode, calorieGoalFactor, calorieGoal, _loadWeekAdjustments();
+  $: currentDate, weekStart, refreshKey, adjustFromActivity, activityPolicy, calorieGoalMode, calorieGoalFactor, calorieGoal, _loadWeekAdjustments();
 </script>
 
-<nav class="week-strip" aria-label="Week strip">
+<nav class="week-strip" aria-label={$_('ui_copy.components_diary_week_strip.week_strip')}>
   {#each strip as day (day.iso)}
     <button
       class="ws-day"
@@ -333,7 +316,7 @@
       on:dragover={(e) => _onDayDragOver(e, day.iso)}
       on:dragleave={() => _onDayDragLeave(day.iso)}
       on:drop={(e) => _onDayDrop(e, day.iso)}
-      title="Switch diary to {day.iso}"
+      title={$_('regional_display.open_diary_date', { values: { date: formatDiaryDate(day.iso, $dateFormat, $locale) } })}
     >
       <span class="ws-dow">{day.dow}</span>
       <span class="ws-dnum">
@@ -360,12 +343,12 @@
   {@const day = _popDay}
   <button type="button" tabindex="-1" use:portal class="ws-popover"
     style="top: {_popPos.top}px; left: {_popPos.left}px;"
-    title="Switch diary to {day.iso}"
+    title={$_('regional_display.open_diary_date', { values: { date: formatDiaryDate(day.iso, $dateFormat, $locale) } })}
     on:mouseenter={() => clearTimeout(_popHideTimer)}
     on:mouseleave={_hidePopNow}
     on:click={() => { const iso = day.iso; _hidePopNow(); onSelectDate(iso); }}
     transition:fade|local={{ duration: $disableAnimations ? 0 : 120 }}>
-    <span class="ws-pop-date">{_formatIsoForUser(day.iso, $dateFormat)}</span>
+    <span class="ws-pop-date">{formatDiaryDate(day.iso, $dateFormat, $locale)}</span>
     <span class="ws-pop-kcal">
       <span class="ws-pop-num">{day.stats.kcal.toLocaleString()}</span>
       <span class="ws-pop-unit">kcal</span>
@@ -378,7 +361,7 @@
     {#if day.stats.water_ml > 0}
       <span class="ws-pop-water">💧 {(day.stats.water_ml / 1000).toFixed(2)} L</span>
     {/if}
-    <span class="ws-pop-items">{day.stats.item_count} food{day.stats.item_count === 1 ? '' : 's'} logged</span>
+    <span class="ws-pop-items">{day.stats.item_count} {$_('ui_copy.components_diary_week_strip.food')}{day.stats.item_count === 1 ? '' : 's'} {$_('ui_copy.components_diary_week_strip.logged')}</span>
   </button>
 {/if}
 

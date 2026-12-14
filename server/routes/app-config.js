@@ -3,7 +3,7 @@ import { linkBase } from '../lib/public-url.js';
 import db from '../db.js';
 import { wrap } from '../logger.js';
 import { requireAuth, requireAdmin, userMgmtActive } from '../middleware/auth.js';
-import { testSmtp, isSmtpEnvLocked } from '../email.js';
+import { emailLanguage, testSmtp, isSmtpEnvLocked } from '../email.js';
 import { isAiEnvLocked } from '../ai.js';
 
 const router = Router();
@@ -187,7 +187,7 @@ router.post('/test-email', requireAuth, requireAdmin, wrap(async (req, res) => {
   const origin = linkBase(req);
   const recipientName = req.user?.full_name || req.user?.nickname || req.user?.username || null;
   try {
-    const result = await testSmtp({ overrides, to, origin, recipientName });
+    const result = await testSmtp({ overrides, to, origin, recipientName, language: emailLanguage(req.user?.id) });
     res.json({ ok: true, to: result.to });
   } catch (e) {
     res.status(400).json({ error: e?.message || 'SMTP test failed' });

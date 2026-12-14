@@ -15,7 +15,7 @@ import test from 'node:test';
 
 const indexJs    = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
 const routeJs    = readFileSync(new URL('../server/routes/webhooks.js', import.meta.url), 'utf8');
-const libJs      = readFileSync(new URL('../server/lib/webhooks.js', import.meta.url), 'utf8');
+const libJs      = readFileSync(new URL('../server/lib/webhooks.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const deliveryJs = readFileSync(new URL('../server/lib/webhook-delivery.js', import.meta.url), 'utf8');
 const diaryJs    = readFileSync(new URL('../server/routes/diary.js', import.meta.url), 'utf8');
 const dbJs       = readFileSync(new URL('../server/db.js', import.meta.url), 'utf8');

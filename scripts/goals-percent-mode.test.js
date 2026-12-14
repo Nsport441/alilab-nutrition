@@ -16,9 +16,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { percentGoalToGrams, gramsGoalToPercent } from '../src/lib/goal-resolver.js';
-import { parseDecimal } from '../src/lib/decimal-input.js';
+import { formatGoalInput, parseGoalInput } from '../src/lib/goal-display.js';
 
-const src = readFileSync(new URL('../src/routes/Goals.svelte', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../src/routes/Goals.svelte', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const script = src.slice(0, src.indexOf('</script>'));
 
 const MACRO_DENSITY = new Function(
@@ -26,16 +26,17 @@ const MACRO_DENSITY = new Function(
 )();
 
 // Run the component's real _onPercentToggle against a given editor state.
-function toggle({ statId, val0 = '', dayVals = ['', '', '', '', '', '', ''], cal = 1828 }, checked) {
+function toggle({ statId, val0 = '', dayVals = ['', '', '', '', '', '', ''], cal = 1828, locale = 'en' }, checked) {
   const fn = script.match(/function _onPercentToggle\(e\) \{[\s\S]*?\n {2}\}\n/)[0];
   const run = new Function(
-    'MACRO_DENSITY', 'parseDecimal', 'gramsGoalToPercent', 'percentGoalToGrams', 'state',
+    'MACRO_DENSITY', 'parseGoalInput', 'formatGoalInput', 'inputNumber', 'gramsGoalToPercent', 'percentGoalToGrams', 'state',
     `let { editStat, editVal0, editDayVals, _effectiveCalGoal } = state;
      ${fn}
      _onPercentToggle({ currentTarget: { checked: state.checked } });
      return { editVal0, editDayVals };`,
   );
-  return run(MACRO_DENSITY, parseDecimal, gramsGoalToPercent, percentGoalToGrams, {
+  const inputNumber = new Intl.NumberFormat(locale, { useGrouping: false, maximumSignificantDigits: 17 });
+  return run(MACRO_DENSITY, parseGoalInput, formatGoalInput, inputNumber, gramsGoalToPercent, percentGoalToGrams, {
     editStat: { id: statId }, editVal0: val0, editDayVals: [...dayVals], _effectiveCalGoal: cal, checked,
   });
 }
@@ -88,6 +89,13 @@ test('comma decimals convert; unparseable text is left as typed', () => {
   assert.equal(toggle({ statId: 'proteins', val0: '29,9' }, false).editVal0, '137');
   assert.equal(toggle({ statId: 'proteins', val0: 'abc' }, true).editVal0, 'abc');
   assert.equal(toggle({ statId: 'proteins', val0: '' }, true).editVal0, '');
+});
+
+test('Persian text is converted with the same math and remains in Persian digits', () => {
+  const result = toggle({ statId: 'proteins', locale: 'fa', val0: '۱۳۷', dayVals: ['۱۵۰', '', '۱۲۰', '', '', '', '۱۶۰'] }, true);
+  assert.equal(result.editVal0, '۳۰');
+  assert.deepEqual(result.editDayVals.slice(0, 3), ['۳۲٫۸', '', '۲۶٫۳']);
+  assert.equal(toggle({ statId: 'proteins', locale: 'fa', val0: result.editVal0 }, false).editVal0, '۱۳۷');
 });
 
 test('stats that cannot be a percentage are never touched', () => {

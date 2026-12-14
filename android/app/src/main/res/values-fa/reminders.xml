@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_channel">یادآوری‌های AliLab Nutrition</string>
+    <string name="reminder_channel_description">یادآوری ثبت وعده، نوشیدن آب و وزن‌کشی</string>
+    <string name="reminder_meal_title">🍽️ یادآوری ثبت وعده</string>
+    <string name="reminder_meal_body">وقت ثبت %1$s است.</string>
+    <string name="reminder_breakfast">صبحانه</string>
+    <string name="reminder_lunch">ناهار</string>
+    <string name="reminder_dinner">شام</string>
+    <string name="reminder_snacks">میان‌وعده</string>
+    <string name="reminder_meal">وعدهٔ غذایی</string>
+    <string name="reminder_water_title">💧 یادآوری نوشیدن آب</string>
+    <string name="reminder_water_body">وقت نوشیدن آب است.</string>
+    <string name="reminder_weight_title">⚖️ یادآوری وزن‌کشی</string>
+    <string name="reminder_weight_body">وقت وزن‌کشی و ثبت وزن است.</string>
+    <string name="reminder_sleep_title">🌙 یادآوری زمان خواب</string>
+    <string name="reminder_sleep_body">برای امشب %1$.1f ساعت خواب در نظر بگیرید. وقت آماده شدن برای خواب است.</string>
+    <string name="reminder_sleep_less">دیشب %1$.1f ساعت خوابیدید. امشب سعی کنید زودتر بخوابید.</string>
+    <string name="reminder_sleep_met">دیشب %1$.1f ساعت خوابیدید. امشب هم برای %2$.1f ساعت خواب برنامه‌ریزی کنید.</string>
+    <string name="reminder_wind_down_title">🌙 آماده شدن برای خواب</string>
+    <string name="reminder_wind_down_body">تا زمان خواب %1$d دقیقه مانده است. %2$s</string>
+    <string name="reminder_close_today">تکمیل ثبت امروز</string>
+</resources>

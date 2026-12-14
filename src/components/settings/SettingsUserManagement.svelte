@@ -728,27 +728,27 @@
   on:cancel={_cancelDeleteUser}
   on:confirm={_confirmDeleteUser}>
   {#if _delTarget}
-    <p class="del-intro">This will permanently delete the account and everything it owns. This cannot be undone.</p>
+    <p class="del-intro">{$_('ui_copy.components_settings_settings_user_management.this_will_permanently_delete_the_account_and')}</p>
     {#if !_delCounts}
-      <div class="del-counts-loading">Loading data preview…</div>
+      <div class="del-counts-loading">{$_('ui_copy.components_settings_settings_user_management.loading_data_preview')}</div>
     {:else if _delCounts.error}
-      <div class="del-error">Couldn't load data preview: {_delCounts.error}</div>
+      <div class="del-error">{$_('ui_copy.components_settings_settings_user_management.couldn_t_load_data_preview')} {_delCounts.error}</div>
     {:else}
       <ul class="del-counts">
         {#if _delCounts.foods         > 0}<li><strong>{_delCounts.foods.toLocaleString()}</strong> {_delCounts.foods === 1 ? 'food' : 'foods'}</li>{/if}
         {#if _delCounts.meals         > 0}<li><strong>{_delCounts.meals.toLocaleString()}</strong> {_delCounts.meals === 1 ? 'meal' : 'meals'}</li>{/if}
         {#if _delCounts.recipes       > 0}<li><strong>{_delCounts.recipes.toLocaleString()}</strong> {_delCounts.recipes === 1 ? 'recipe' : 'recipes'}</li>{/if}
-        {#if _delCounts.diary_days    > 0}<li><strong>{_delCounts.diary_days.toLocaleString()}</strong> diary {_delCounts.diary_days === 1 ? 'day' : 'days'}</li>{/if}
+        {#if _delCounts.diary_days    > 0}<li><strong>{_delCounts.diary_days.toLocaleString()}</strong> {$_('ui_copy.components_settings_settings_user_management.diary')} {_delCounts.diary_days === 1 ? 'day' : 'days'}</li>{/if}
         {#if _delCounts.activities    > 0}<li><strong>{_delCounts.activities.toLocaleString()}</strong> manual {_delCounts.activities === 1 ? 'activity' : 'activities'}</li>{/if}
         {#if _delCounts.workouts      > 0}<li><strong>{_delCounts.workouts.toLocaleString()}</strong> {_delCounts.workouts === 1 ? 'workout' : 'workouts'}</li>{/if}
-        {#if _delCounts.wellness_data > 0}<li><strong>{_delCounts.wellness_data.toLocaleString()}</strong> wellness data points</li>{/if}
+        {#if _delCounts.wellness_data > 0}<li><strong>{_delCounts.wellness_data.toLocaleString()}</strong> {$_('ui_copy.components_settings_settings_user_management.wellness_data_points')}</li>{/if}
         {#if !_delCounts.foods && !_delCounts.meals && !_delCounts.recipes && !_delCounts.diary_days && !_delCounts.activities && !_delCounts.workouts && !_delCounts.wellness_data}
-          <li class="del-empty">No data attached to this account.</li>
+          <li class="del-empty">{$_('ui_copy.components_settings_settings_user_management.no_data_attached_to_this_account')}</li>
         {/if}
       </ul>
     {/if}
     <label class="del-confirm-label" for="del-confirm-input">
-      Type <code>{_delTarget.username}</code> to confirm:
+      {$_('ui_copy.components_settings_settings_user_management.type')} <code>{_delTarget.username}</code> {$_('ui_copy.components_settings_settings_user_management.to_confirm')}
     </label>
     <input id="del-confirm-input" class="input del-confirm-input" type="text"
       autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
@@ -756,7 +756,7 @@
       placeholder={_delTarget.username}
       class:matched={_delTyped.trim() === _delTarget.username} />
     {#if _delTyped.trim() !== _delTarget.username}
-      <p class="del-hint">Confirm button enables once the username matches exactly.</p>
+      <p class="del-hint">{$_('ui_copy.components_settings_settings_user_management.confirm_button_enables_once_the_username_matches')}</p>
     {/if}
   {/if}
 </Dialog>

@@ -8,38 +8,37 @@
 <script>
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
+  import { localDateStr } from '../../lib/db.js';
+  import { addLocalDays, formatDiaryDate } from '../../lib/regional-format.js';
+  import { fastingDuration } from '../../lib/fasting-format.js';
+  import { dateFormat } from '../../stores/settings.js';
   import { activeFast, fastHistory, loadFasting, fastingStats, deleteFast } from '../../stores/fasting.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
 
   let _showHistory = false;
+  $: number = new Intl.NumberFormat($locale || 'en', { maximumFractionDigits: 1 });
+  $: weekday = new Intl.DateTimeFormat($locale || 'en', { weekday: 'short' });
 
   onMount(() => { loadFasting(); });
 
   async function _removeFast(f) {
-    const hrs = f.end_at ? ((new Date(f.end_at) - new Date(f.start_at)) / 3600000).toFixed(1) : '?';
-    const day = new Date(f.start_at).toLocaleDateString();
+    const date = formatDiaryDate(localDateStr(new Date(f.start_at)), $dateFormat, $locale);
+    const duration = _fmtDuration(f.start_at, f.end_at, $_);
     const ok = await confirmDialog({
-      title: 'Remove this fast?',
-      message: `${hrs}h fast on ${day} will be deleted from your history. This can't be undone.`,
-      confirmText: 'Remove',
+      title: $_('fasting_statistics.remove_title'),
+      message: $_('fasting_statistics.remove_message', { values: { duration, date } }),
+      confirmText: $_('diary.water.remove'),
+      cancelText: $_('fasting.cancel'),
       dangerous: true,
     });
     if (!ok) return;
     await deleteFast(f.id);
   }
 
-  function _fmtDayLabel(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  }
-  function _fmtDuration(start, end) {
+  function _fmtDuration(start, end, translate) {
     if (!start || !end) return '—';
-    const h = (new Date(end) - new Date(start)) / 3600000;
-    const wh = Math.floor(h);
-    const m = Math.round((h - wh) * 60);
-    return `${wh}h ${String(m).padStart(2, '0')}m`;
+    return fastingDuration(Math.round((new Date(end) - new Date(start)) / 60000), translate);
   }
 
   // Build the per-day bars from the last 14 days. End-time anchors the day
@@ -49,27 +48,28 @@
     const map = new Map();
     for (const f of $fastHistory) {
       if (!f.end_at) continue;
-      const day = f.end_at.slice(0, 10);
+      const day = localDateStr(new Date(f.end_at));
       const hrs = (new Date(f.end_at).getTime() - new Date(f.start_at).getTime()) / 3600000;
       map.set(day, Math.max(map.get(day) || 0, hrs));
     }
     if ($activeFast) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localDateStr();
       const hrs = (Date.now() - new Date($activeFast.start_at).getTime()) / 3600000;
       map.set(today, Math.max(map.get(today) || 0, hrs));
     }
     const out = [];
     const today = new Date();
     for (let i = 13; i >= 0; i--) {
-      const d = new Date(today);
-      d.setUTCDate(d.getUTCDate() - i);
-      const day = d.toISOString().slice(0, 10);
-      out.push({ day, label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), hours: map.get(day) || 0 });
+      const d = addLocalDays(today, -i);
+      const day = localDateStr(d);
+      out.push({ day, label: weekday.format(d), hours: map.get(day) || 0 });
     }
     return out;
   })();
 
   $: _stats = fastingStats($fastHistory, $activeFast);
+  $: _recentCount = $fastHistory.filter(f => f.end_at && localDateStr(new Date(f.end_at)) >= _days[0].day
+    && localDateStr(new Date(f.end_at)) <= _days.at(-1).day).length;
   $: _maxHours = Math.max(16, ..._days.map(d => d.hours));
 </script>
 
@@ -81,19 +81,19 @@
 
   <div class="fi-stats">
     <div class="fi-stat">
-      <div class="fi-stat-value">{_stats.avg_hours || 0}<span class="fi-stat-unit">h</span></div>
+      <div class="fi-stat-value">{number.format(_stats.avg_hours || 0)}<span class="fi-stat-unit">{$_('fasting_statistics.hours')}</span></div>
       <div class="fi-stat-label">{$_('fasting_insights.avg_duration')}</div>
     </div>
     <div class="fi-stat">
-      <div class="fi-stat-value">{_stats.longest_hours || 0}<span class="fi-stat-unit">h</span></div>
+      <div class="fi-stat-value">{number.format(_stats.longest_hours || 0)}<span class="fi-stat-unit">{$_('fasting_statistics.hours')}</span></div>
       <div class="fi-stat-label">{$_('fasting_insights.longest')}</div>
     </div>
     <div class="fi-stat">
-      <div class="fi-stat-value">{_stats.current_streak}<span class="fi-stat-unit">d</span></div>
+      <div class="fi-stat-value">{number.format(_stats.current_streak)}<span class="fi-stat-unit">{$_('fasting_statistics.days')}</span></div>
       <div class="fi-stat-label">{$_('fasting_insights.current_streak')}</div>
     </div>
     <div class="fi-stat">
-      <div class="fi-stat-value">{_stats.longest_streak}<span class="fi-stat-unit">d</span></div>
+      <div class="fi-stat-value">{number.format(_stats.longest_streak)}<span class="fi-stat-unit">{$_('fasting_statistics.days')}</span></div>
       <div class="fi-stat-label">{$_('fasting_insights.longest_streak')}</div>
     </div>
   </div>
@@ -103,20 +103,20 @@
       <div class="fi-chart-col">
         <div class="fi-chart-bar-wrap">
           <div class="fi-chart-bar" style="height:{(d.hours / _maxHours * 100).toFixed(1)}%"
-            title="{d.day} · {d.hours.toFixed(1)}h"></div>
+            title={$_('fasting_statistics.chart_value', { values: { date: formatDiaryDate(d.day, $dateFormat, $locale), hours: number.format(d.hours) } })}></div>
         </div>
         <div class="fi-chart-label">{d.label}</div>
       </div>
     {/each}
   </div>
-  <div class="fi-chart-caption">Last 14 days · {_stats.count} fast{_stats.count === 1 ? '' : 's'} logged</div>
+  <div class="fi-chart-caption">{$_('fasting_statistics.recent_count', { values: { count: _recentCount } })}</div>
 
   {#if $fastHistory && $fastHistory.length > 0}
     <button class="fi-history-toggle" type="button"
       on:click={() => _showHistory = !_showHistory}
       aria-expanded={_showHistory}>
       <span class="material-symbols-rounded" class:rot={_showHistory}>expand_more</span>
-      {_showHistory ? 'Hide' : 'Show'} Recent Fasts
+      {$_(_showHistory ? 'fasting_statistics.hide_history' : 'fasting_statistics.show_history')}
     </button>
     {#if _showHistory}
       <div class="fi-history" transition:slide={{ duration: 180 }}>
@@ -124,14 +124,14 @@
           {@const goalMet = (new Date(f.end_at) - new Date(f.start_at)) / 3600000 >= (f.goal_hours || 16)}
           <div class="fi-history-row">
             <div class="fi-history-info">
-              <span class="fi-history-day">{_fmtDayLabel(f.start_at)}</span>
-              <span class="fi-history-dur">{_fmtDuration(f.start_at, f.end_at)}</span>
+              <span class="fi-history-day">{formatDiaryDate(localDateStr(new Date(f.start_at)), $dateFormat, $locale)}</span>
+              <span class="fi-history-dur">{_fmtDuration(f.start_at, f.end_at, $_)}</span>
               <span class="fi-history-goal" class:met={goalMet}>
-                Goal {f.goal_hours}h{goalMet ? ' ✓' : ''}
+                {$_('fasting_statistics.goal', { values: { hours: f.goal_hours || 16 } })}{goalMet ? ' ✓' : ''}
               </span>
             </div>
             <button class="btn-icon fi-history-del" on:click={() => _removeFast(f)}
-              aria-label="Remove this fast" title="Remove this fast">
+              aria-label={$_('ui_copy.components_diary_fasting_insights.remove_this_fast')} title={$_('ui_copy.components_diary_fasting_insights.remove_this_fast')}>
               <span class="material-symbols-rounded">close</span>
             </button>
           </div>
@@ -144,7 +144,7 @@
 <style>
   .fasting-insights {
     padding: 14px 16px;
-    border-left: 3px solid #8b5cf6;
+    border-inline-start: 3px solid #8b5cf6;
   }
   .fi-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .fi-icon { font-size: 22px; color: #8b5cf6; }
@@ -163,7 +163,7 @@
     text-align: center;
   }
   .fi-stat-value { font-size: 20px; font-weight: 700; color: var(--text-1); font-feature-settings: 'tnum'; }
-  .fi-stat-unit  { font-size: 12px; font-weight: 500; color: var(--text-3); margin-left: 1px; }
+  .fi-stat-unit  { font-size: 12px; font-weight: 500; color: var(--text-3); margin-inline-start: 3px; }
   .fi-stat-label { font-size: 10px; color: var(--text-3); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.04em; }
 
   .fi-chart {

@@ -1,4 +1,5 @@
 <script>
+  import { _, locale } from 'svelte-i18n';
   /**
    * Diary → right column → Body Stats widget (combined weight +
    * measurements). Replaces the two separate WeightWidget +
@@ -22,19 +23,15 @@
   export let onOpen        = () => {};
 
   const ROWS = [
-    { key: 'waist',  label: 'Waist'  },
-    { key: 'hips',   label: 'Hips'   },
-    { key: 'chest',  label: 'Chest'  },
-    { key: 'neck',   label: 'Neck'   },
-    { key: 'thighs', label: 'Thighs' },
-    { key: 'biceps', label: 'Biceps' },
-    { key: 'calves', label: 'Calves' },
+    'waist', 'hips', 'chest', 'neck', 'thighs', 'biceps', 'calves',
   ];
 
   $: measurementRows = ROWS
-    .filter(r => stats[r.key] != null && stats[r.key] !== '')
-    .map(r => ({ ...r, value: stats[r.key] }));
+    .filter(key => stats[key] != null && stats[key] !== '')
+    .map(key => ({ key, value: stats[key] }));
   $: hasMeasurements = measurementRows.length > 0;
+  $: number = new Intl.NumberFormat($locale || 'en');
+  $: inputNumber = new Intl.NumberFormat($locale || 'en', { useGrouping: false, maximumSignificantDigits: 17 });
 
   let editing = false;
   let inputVal = '';
@@ -43,7 +40,7 @@
 
   async function startEditWeight() {
     editing = true;
-    inputVal = currentWeight != null ? String(currentWeight) : '';
+    inputVal = currentWeight != null ? inputNumber.format(currentWeight) : '';
     await Promise.resolve();
     inputEl?.focus();
     inputEl?.select();
@@ -77,8 +74,8 @@
 <section class="bs-widget card">
   <header class="bs-header">
     <span class="material-symbols-rounded bs-icon">monitor_weight</span>
-    <span class="bs-title">Body Stats</span>
-    <button class="bs-open" on:click={onOpen} title="Open Body Stats sheet">
+    <span class="bs-title">{$_('settings.body_stats.section')}</span>
+    <button class="bs-open" on:click={onOpen} title={$_('ui_copy.components_diary_body_stats_widget.open_body_stats_sheet')}>
       <span class="material-symbols-rounded">open_in_full</span>
     </button>
   </header>
@@ -88,15 +85,15 @@
     {#if !editing}
       {#if currentWeight != null}
         <div class="bs-weight-value">
-          <span class="bs-w-num">{currentWeight}</span>
+          <span class="bs-w-num">{number.format(currentWeight)}</span>
           <span class="bs-w-unit">{weightUnit}</span>
         </div>
-        <button class="bs-edit-inline" on:click={startEditWeight} title="Edit today's weight">
+        <button class="bs-edit-inline" on:click={startEditWeight} title={$_('ui_copy.components_diary_body_stats_widget.edit_today_s_weight')}>
           <span class="material-symbols-rounded">edit</span>
         </button>
       {:else}
-        <span class="bs-weight-empty">Weight not logged</span>
-        <button class="bs-quick-log" on:click={startEditWeight}>Log</button>
+        <span class="bs-weight-empty">{$_('ui_copy.components_diary_body_stats_widget.weight_not_logged')}</span>
+        <button class="bs-quick-log" on:click={startEditWeight}>{$_('ui_copy.components_diary_body_stats_widget.log')}</button>
       {/if}
     {:else}
       <div class="bs-edit-form" transition:slide={{ duration: 160 }}>
@@ -112,10 +109,10 @@
           disabled={saving}
         />
         <button class="btn btn-primary bs-save" on:click={commitWeight} disabled={saving}>
-          {saving ? '…' : 'Save'}
+          {saving ? '…' : $_('common.save')}
         </button>
         <button class="btn btn-ghost bs-cancel" on:click={cancelWeight} disabled={saving}>
-          Cancel
+          {$_('common.cancel')}
         </button>
       </div>
     {/if}
@@ -128,17 +125,17 @@
     <ul class="bs-list">
       {#each measurementRows as row (row.key)}
         <li class="bs-row">
-          <span class="bs-label">{row.label}</span>
-          <span class="bs-value">{row.value} <span class="bs-unit">{lengthUnit}</span></span>
+          <span class="bs-label">{$_(['goal_metric_labels', row.key].join('.'))}</span>
+          <span class="bs-value">{number.format(row.value)} <span class="bs-unit">{lengthUnit}</span></span>
         </li>
       {/each}
     </ul>
   {:else}
-    <div class="bs-empty">No measurements logged today</div>
+    <div class="bs-empty">{$_('ui_copy.components_diary_body_stats_widget.no_measurements_logged_today')}</div>
   {/if}
 
   <button class="btn btn-primary bs-log-btn" on:click={onOpen}>
-    Log Stats
+    {$_('ui_copy.components_diary_body_stats_widget.log_stats')}
   </button>
 </section>
 

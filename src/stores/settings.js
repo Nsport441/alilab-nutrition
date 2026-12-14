@@ -1,5 +1,6 @@
 import { writable, get, derived } from 'svelte/store';
 import { DB } from '../lib/db.js';
+import { pickInitialLocale } from '../i18n/index.js';
 
 // Verbose settings sync logs gated on dev OR opt-in verbose mode
 // (Settings → Diagnostics → Verbose diagnostic logging).
@@ -393,7 +394,7 @@ export async function loadServerSettings() {
     // values whether or not Svelte's reactive system fires.
     try {
       if (typeof window !== 'undefined') {
-        const accent = DB.getSetting('accentColor', 'mint');
+        const accent = DB.getSetting('accentColor', 'alilab');
         const appearanceVal = DB.getSetting('appearance', 'system');
         applyAccentColor(accent);
         applyAppearance(appearanceVal);
@@ -512,7 +513,7 @@ function createSettingStore(key, defaultValue) {
 }
 
 export const appearance       = createSettingStore('appearance',       'system');
-export const language          = createSettingStore('language',          'en');
+export const language          = createSettingStore('language',          pickInitialLocale());
 export const energyUnit        = createSettingStore('energyUnit',       'kcal');
 export const mealNames         = createSettingStore('mealNames',        ['Breakfast','Lunch','Dinner','Snacks']);
 export const goals             = createSettingStore('goals',            {});
@@ -659,12 +660,12 @@ export const cropPhotos             = createSettingStore('cropPhotos',          
 // database and the primary search source. Users who don't want their queries
 // hitting OFF servers (privacy / offline-first) can disable it.
 export const offEnabled             = createSettingStore('offEnabled',             true);
-export const offSearchLanguage      = createSettingStore('offSearchLanguage',      'en');
+export const offSearchLanguage      = createSettingStore('offSearchLanguage',      'auto');
 export const offSearchCountry       = createSettingStore('offSearchCountry',       'World');
 export const offUploadCountry       = createSettingStore('offUploadCountry',       'Auto');
 export const offImportPortion       = createSettingStore('offImportPortion',       'per100g');
 
-export const accentColor = createSettingStore('accentColor', 'mint');
+export const accentColor = createSettingStore('accentColor', 'alilab');
 
 /** Apply accent color — supports named presets and custom hex (#rrggbb) */
 // Track what's currently applied so periodic re-applies (every 30s settings
@@ -715,7 +716,7 @@ function _accentToHex(value) {
   // Names match ACCENT_COLORS in Settings.svelte's picker; both files
   // must stay in sync when accents are added.
   const NAMED = {
-    alilab: '#084995',
+    alilab: document.documentElement.dataset.theme === 'light' ? '#084995' : '#071C39',
     mint:   '#4FFFB0', blue:  '#4FC3F7', red:    '#FF7070',
     purple: '#CE93D8', orange:'#FFB547', teal:   '#4DD0E1',
     pink:   '#F48FB1', yellow:'#FFF176', indigo: '#9FA8DA',
@@ -741,15 +742,15 @@ export function applyAppearance(value) {
   _lastAppliedAppearance = value;
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const dark = value === 'dark' || (value === 'system' && prefersDark);
+  applyTheme(dark);
+  appearance.set(value);
+}
+
+export function applyTheme(dark) {
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-  // Re-apply the accent-tinted browser-chrome color; falling back to
-  // the bg-based colour only when no accent is loaded yet (very early
-  // boot). Without this, changing appearance would stomp the accent
-  // tint until the user touched the accent picker again.
   const accentHex = _accentToHex(_lastAppliedAccent);
   const meta = document.getElementById('theme-color-meta');
-  if (meta) meta.content = accentHex || (dark ? '#0A0B0F' : '#F5F7FA');
-  appearance.set(value);
+  if (meta) meta.content = accentHex || (dark ? '#071C39' : '#084995');
 }
 
 // Navigation & app settings (not already declared above)
@@ -760,7 +761,7 @@ export const disableAnimations  = createSettingStore('disableAnimations',  false
 export const goalCelebrations   = createSettingStore('goalCelebrations',   true);
 
 // Date / time display format
-export const dateFormat = createSettingStore('dateFormat', 'US');   // 'ISO' | 'US' | 'EU' | 'natural'
+export const dateFormat = createSettingStore('dateFormat', 'US');   // 'ISO' | 'US' | 'EU' | 'natural' | 'persian'
 export const timeFormat = createSettingStore('timeFormat', '12h');  // '12h' | '24h'
 export const timezone   = createSettingStore('timezone',   '');     // IANA timezone (e.g. 'America/New_York'), empty = auto-detect
 

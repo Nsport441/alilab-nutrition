@@ -28,7 +28,7 @@ const { product: BEANS } = JSON.parse(read('./fixtures/off-241-prepared-only.jso
 
 // The real mapper and registry, lifted out of api.js (which needs Vite to load).
 function realApi() {
-  const src = read('../src/lib/api.js');
+  const src = read('../src/lib/api.js').replace(/\r\n/g, '\n');
   const sig = '  _mapOFFProduct(p, { full = false } = {}) {';
   const a = src.indexOf(sig), b = src.indexOf('\n  }\n', a);
   const t = src.indexOf('const _OFF_NUTRIENTS = [');
@@ -158,7 +158,7 @@ test('every place an OFF product enters NutriTrace checks it', () => {
   assert.match(ql, /if \(m\.source === 'off' && !food\.id && offNutritionStatus\(food, API\.offNutritionInfo\(food\.barcode\)\) !== 'ok'\) continue;/);
   assert.match(read('../src/components/diary/SmartLogModal.svelte'), /smart_log\.off_no_values/);
   const modal = read('../src/components/diary/SmartLogModal.svelte');
-  assert.match(modal, /Add \{matchedItems\.filter\(_loggable\)\.length\} to Diary/, 'the Add button counts only what will be logged');
+  assert.match(modal, /\$_\('diary\.quick_calories\.add'\)\} \{matchedItems\.filter\(_loggable\)\.length\} \{\$_\('ui_copy\.components_diary_smart_log_modal\.to_diary'\)/, 'the Add button counts only what will be logged');
 });
 
 test('Trace is told what no_nutrition means and not to force the food in', () => {

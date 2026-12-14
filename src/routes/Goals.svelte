@@ -2,22 +2,30 @@
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
   import { push } from 'svelte-spa-router';
   import { DB, localDateStr } from '../lib/db.js';
   import { NtApi } from '../lib/api.js';
   import { portal } from '../lib/portal.js';
-  import { goals, goalTemplates, energyUnit, weightUnit, heightUnit, lengthUnit, visibleNutriments, hiddenBodyStats, waterGoalMl, waterUnit, pageBanners, bannerStyle, wellnessEnabled, fitbitEnabled, garminEnabled, googleHealthEnabled, healthConnectEnabled, fitbitFamilyEnabled, calorieGoalMode, calorieGoalFactor } from '../stores/settings.js';
+  import { goals, goalTemplates, energyUnit, weightUnit, heightUnit, lengthUnit, visibleNutriments, hiddenBodyStats, waterGoalMl, waterUnit, pageBanners, bannerStyle, wellnessEnabled, fitbitEnabled, garminEnabled, googleHealthEnabled, healthConnectEnabled, fitbitFamilyEnabled, calorieGoalMode, calorieGoalFactor, dateFormat } from '../stores/settings.js';
+  import { nutrientLabel } from '../lib/regional-format.js';
+  import { formatGoalInput, goalDate, goalWeekdays, parseGoalInput } from '../lib/goal-display.js';
   import { NUTRIMENTS, Nutrition } from '../lib/nutrition.js';
   import { readBodyStat } from '../lib/body-stats-unit.js';
-  import { decimalInput, parseDecimal } from '../lib/decimal-input.js';
+  import { decimalInput } from '../lib/decimal-input.js';
   import { macroGoalGrams, percentGoalToGrams, gramsGoalToPercent } from '../lib/goal-resolver.js';
   import { loadEntry } from '../stores/diary.js';
-  import { showSuccess } from '../stores/toast.js';
+  import { showError, showSuccess } from '../stores/toast.js';
+  import { confirmDialog } from '../stores/confirmDialog.js';
   import MacroRing from '../components/diary/MacroRing.svelte';
-  import { foldText } from '../lib/search-text.js';
+  import { coversFolded } from '../lib/search-text.js';
   import { fold } from '../lib/fold.js';
-
+  $: number = new Intl.NumberFormat($locale || 'en');
+  $: signedNumber = new Intl.NumberFormat($locale || 'en', { signDisplay: 'exceptZero' });
+  $: percent = new Intl.NumberFormat($locale || 'en', { style: 'percent' });
+  $: signedPercent = new Intl.NumberFormat($locale || 'en', { style: 'percent', signDisplay: 'exceptZero' });
+  $: inputNumber = new Intl.NumberFormat($locale || 'en', { useGrouping: false, maximumSignificantDigits: 17 });
+  $: weekdays = goalWeekdays($locale);
 
   // Mirror settings/Goals.svelte: any wearable that reports calorie burn
   // unlocks Dynamic mode. Uses the shared derived fitbitFamilyEnabled so
@@ -36,6 +44,19 @@
     { id: 'body_fat',   label: 'Body Fat',   isBody: true, unit: '%' },
     { id: 'body_water', label: 'Body Water', isBody: true, unit: '%' },
   ];
+
+  function goalLabel(stat, translate) {
+    if (stat.isBody || stat.isWellness) return translate('goal_metric_labels.' + stat.id, { default: stat.label });
+    return nutrientLabel(stat, translate);
+  }
+
+  function goalUnit(unit, translate) {
+    if (unit === 'steps') return translate('goal_interactions.unit_steps');
+    if (unit === 'floors') return translate('goal_interactions.unit_floors');
+    if (unit === 'min') return translate('goal_interactions.unit_minutes');
+    if (unit === '%') return translate('goal_interactions.unit_percent');
+    return unit || '';
+  }
 
   $: wUnit = $weightUnit || 'kg';
   $: hUnit = $heightUnit || 'cm';
@@ -103,11 +124,15 @@
     showSaveSheet = true;
   }
 
+  function countGoals(entries, water) {
+    return Object.values(entries || {}).filter(goal => goal?.min != null || goal?.max != null).length
+      + (water > 0 ? 1 : 0);
+  }
+
   function saveTemplate() {
     const name = templateName.trim();
     if (!name) return;
-    const goalCount = Object.keys($goals).filter(k => $goals[k]?.min != null || $goals[k]?.max != null).length
-      + ($waterGoalMl > 0 ? 1 : 0);
+    const goalCount = countGoals($goals, $waterGoalMl);
     const tpl = {
       id:        Date.now(),
       name,
@@ -162,9 +187,6 @@
     goalTemplates.update(list => list.filter(t => t.id !== id));
   }
 
-  function formatDate(iso) {
-    return new Date(iso).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' });
-  }
   let today = localDateStr();
   let todayTotals = {};
   let todayBodyStats = {};
@@ -188,6 +210,12 @@
   let _adaptive = null; // { ready, daysAvailable, daysRequired, tdee, trendKgPerWeek, confidence, weightSource }
   let _adaptiveLoaded = false;
   let _showAdaptiveHelp = false;
+  const WEIGHT_SOURCE_KEYS = new Map([
+    ['wellness', 'goal_interactions.source_wellness'],
+    ['manual', 'goal_interactions.source_manual'],
+    ['mixed', 'goal_interactions.source_mixed'],
+  ]);
+  $: _weightSourceKey = WEIGHT_SOURCE_KEYS.get(_adaptive?.weightSource);
   $: _fixedGoal = $goals.calories?.max ?? $goals.calories?.min ?? 2000;
   $: _effectiveCalGoal =
        ($calorieGoalMode === 'dynamic' && _dynamicCaloriesOut != null)
@@ -234,6 +262,7 @@
   $: goalsFoldPages = goalsFoldLeftW != null
     && goalsFoldLeftW >= 280
     && goalsBodyW - goalsFoldLeftW - goalsHinge >= 280;
+  $: goalsFoldStartW = $locale === 'fa' ? goalsBodyW - goalsFoldLeftW - goalsHinge : goalsFoldLeftW;
 
   onMount(async () => {
     // #146 migration on page load. See _migrateKilojoulesGoal above.
@@ -291,7 +320,7 @@
     return Math.round(ml);
   }
   function displayToMl(val, unit) {
-    const n = parseDecimal(val) || 0;
+    const n = val ?? 0;
     if (unit === 'oz') return Math.round(n * 29.5735);
     if (unit === 'L')  return Math.round(n * 1000);
     if (unit === 'G')  return Math.round(n * 3785.41);
@@ -320,11 +349,13 @@
     saveGoal();
   }
   function openEditWater() {
-    editWaterVal = String(mlToDisplay($waterGoalMl, $waterUnit));
+    editWaterVal = formatGoalInput(mlToDisplay($waterGoalMl, $waterUnit), inputNumber);
     editWaterOpen = true;
   }
   function saveWaterGoal() {
-    waterGoalMl.set(displayToMl(editWaterVal, $waterUnit));
+    const value = parseGoalInput(editWaterVal);
+    if (Number.isNaN(value)) { showError($_('goal_interactions.invalid_value')); return; }
+    waterGoalMl.set(displayToMl(value, $waterUnit));
     editWaterOpen = false;
     showSuccess($_('goals.toast.water_goal_saved'));
   }
@@ -393,6 +424,7 @@
     const kj = (stat.id === 'kilojoules') ||
                (stat.id === 'calories_out' && $energyUnit === 'kJ');
     const toDisp = (v) => kj && v != null && v !== '' ? Math.round(Nutrition.kcalToKj(parseFloat(v))) : v;
+    const toInput = v => formatGoalInput(toDisp(v), inputNumber);
     if (g) {
       editShared  = g.sharedGoal !== false;
       editIsMin   = g.isMin || false;
@@ -400,12 +432,9 @@
       editShowStats  = g.showInStats  !== false;
       editIsPercent  = g.isPercent    || false;
       editAutoAdjust = g.autoAdjust   || false;
-      if (editShared) {
-        editVal0 = String(toDisp(g.max ?? g.min ?? ''));
-      } else {
-        editDayVals = g.days ? g.days.map(v => v != null ? String(toDisp(v)) : '') : ['','','','','','',''];
-        editVal0 = String(editDayVals[0]);
-      }
+      const sharedValue = g.max ?? g.min;
+      editDayVals = Array.from({ length: 7 }, (_, day) => toInput(g.days?.[day] ?? (editShared ? sharedValue : null)));
+      editVal0 = editShared ? toInput(sharedValue) : editDayVals[0];
     } else {
       editShared  = true; editIsMin = false;
       editVal0 = ''; editDayVals = ['','','','','','',''];
@@ -423,10 +452,12 @@
     const kj = (editStat.id === 'kilojoules') ||
                (editStat.id === 'calories_out' && $energyUnit === 'kJ');
     const toStore = (n) => kj && n != null ? n / 4.184 : n;
-    const val = toStore(parseDecimal(editVal0) || null);
+    const parsed = editShared ? [parseGoalInput(editVal0)] : editDayVals.map(parseGoalInput);
+    if (parsed.some(Number.isNaN)) { showError($_('goal_interactions.invalid_value')); return; }
+    const val = editShared ? toStore(parsed[0] || null) : null;
     const dayArr = editShared
       ? Array(7).fill(val)
-      : editDayVals.map(v => toStore(parseDecimal(v) || null));
+      : parsed.map(v => toStore(v || null));
 
     const validDays = dayArr.filter(v => v != null && v > 0);
     const peakVal = validDays.length ? Math.max(...validDays) : null;
@@ -455,20 +486,24 @@
     showSuccess($_('goals.toast.goal_saved'));
   }
 
-  function deleteGoal() {
-    if (!editStat) return;
-    if (!confirm(`Remove goal for ${editStat.label || editStat.id}?`)) return;
-    const storageId = _goalStorageId(editStat.id);
+  async function deleteGoal() {
+    const stat = editStat;
+    if (!stat) return;
+    if (!await confirmDialog({
+      title: $_('goal_interactions.remove_title', { values: { name: goalLabel(stat, $_) } }),
+      confirmText: $_('goals_page.editor.remove_goal'),
+      cancelText: $_('goals_page.templates.cancel'),
+      dangerous: true,
+    })) return;
+    const storageId = _goalStorageId(stat.id);
     goals.update(g => {
       const n = { ...g };
       delete n[storageId];
-      if (editStat.id === 'kilojoules') delete n.kilojoules;
+      if (stat.id === 'kilojoules') delete n.kilojoules;
       return n;
     });
     editOpen = false;
   }
-
-  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
   const MACRO_DENSITY = { fat: 9, 'saturated-fat': 9, carbohydrates: 4, sugars: 4, proteins: 4 };
   function isPercentEligible(stat) {
@@ -486,12 +521,12 @@
     if (!density) return;
     const toPercent = e.currentTarget.checked;
     const convert = (str) => {
-      const n = parseDecimal(str);
+      const n = parseGoalInput(str);
       if (!Number.isFinite(n)) return str;
       const out = toPercent
         ? gramsGoalToPercent(n, _effectiveCalGoal, density)
         : percentGoalToGrams(n, _effectiveCalGoal, density);
-      return out == null ? str : String(out);
+      return out == null ? str : formatGoalInput(out, inputNumber);
     };
     editVal0 = convert(editVal0);
     editDayVals = editDayVals.map(convert);
@@ -525,17 +560,14 @@
    *  template below the value line so users know the number isn't from
    *  today. `recent` is passed in for the same reactive-tracking reason as
    *  getTodayValue above. */
-  function getBodyStatStaleness(stat, recent) {
+  function getBodyStatStaleness(stat, recent, format, language, translate) {
     if (!stat.isBody) return '';
     const todayVal = readBodyStat(todayBodyStats, stat.id, $weightUnit, $lengthUnit);
     if (todayVal != null) return '';
     const r = recent ?? recentBodyStats;
     const rec = r[stat.id];
     if (!rec) return '';
-    // Format: "as of May 18" — concise, locale-aware.
-    const dt = new Date(rec.date + 'T12:00:00');
-    const label = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    return `as of ${label}`;
+    return translate('goal_interactions.as_of', { values: { date: goalDate(rec.date, format, language) } });
   }
 
   // Row progress formatter — 'CUR / TGT UNIT' when there's a
@@ -543,11 +575,11 @@
    // scattered '{cur ? … : "—"} / {tgt} {unit}' templates so a
    // missing value doesn't render a lonely dash that reads as
    // 'data missing' on the goal-setting page.
-  function _fmtProgress(cur, tgt, unit) {
-    const t = (tgt ?? 0).toLocaleString();
+  function _fmtProgress(cur, tgt, unit, formatter) {
+    const t = formatter.format(tgt ?? 0);
     const u = unit || '';
     if (cur == null) return u ? `${t} ${u}` : t;
-    const c = (Math.round(cur * 10) / 10).toLocaleString();
+    const c = formatter.format(Math.round(cur * 10) / 10);
     return u ? `${c} / ${t} ${u}` : `${c} / ${t}`;
   }
 
@@ -603,19 +635,22 @@
   $: _goalWarnings = (() => {
     const out = [];
     const kcal = _effectiveCalGoal;
+    const targetEnergy = Nutrition.displayEnergy(kcal, $energyUnit);
+    const target = number.format(targetEnergy.value);
     if (kcal && kcal < 1200) {
-      out.push({ level: 'warn', msg: `Extreme calorie target (${kcal.toLocaleString()} kcal). Most guidelines suggest 1,200 kcal minimum.` });
+      out.push({ level: 'warn', msg: $_('goal_interactions.low_target', { values: { target, unit: targetEnergy.unit } }) });
     } else if (kcal && kcal > 5000) {
-      out.push({ level: 'warn', msg: `Extreme calorie target (${kcal.toLocaleString()} kcal). Double-check this is intentional.` });
+      out.push({ level: 'warn', msg: $_('goal_interactions.high_target', { values: { target, unit: targetEnergy.unit } }) });
     }
     if (_macroKcalSum > 0 && kcal > 0) {
       const tol = kcal * 0.05;
       if (Math.abs(_macroKcalSum - kcal) > tol) {
-        out.push({ level: 'info', msg: `Macros sum to ${Math.round(_macroKcalSum).toLocaleString()} kcal, calorie goal is ${kcal.toLocaleString()} kcal.` });
+        const macros = Nutrition.displayEnergy(_macroKcalSum, $energyUnit);
+        out.push({ level: 'info', msg: $_('goal_interactions.macro_difference', { values: { macros: number.format(macros.value), target, unit: targetEnergy.unit } }) });
       }
     }
     if (_macroKcalSum <= 0) {
-      out.push({ level: 'info', msg: 'Set protein / carbs / fat goals to see the macro breakdown.' });
+      out.push({ level: 'info', msg: $_('goal_interactions.macro_missing') });
     }
     // TODO: weight-loss rate warning once body-weight timeline is available.
     return out;
@@ -628,9 +663,10 @@
     'high-protein': { p: 40, c: 30, f: 30 },
   };
   const MACRO_PRESET_LABELS = {
-    balanced:       'Balanced',
-    keto:           'Keto',
-    'high-protein': 'High-Protein',
+    balanced:       'ui_copy.routes_goals.balanced',
+    keto:           'ui_copy.routes_goals.keto',
+    'high-protein': 'ui_copy.routes_goals.high_protein',
+    custom:         'goal_interactions.custom_preset',
   };
   // Match the CURRENT P/C/F percentages against known presets so
   // the Macros card can show 'Currently: Balanced' / 'Currently:
@@ -642,10 +678,10 @@
       if (Math.abs(_macroPct.p - ratio.p) <= 2 &&
           Math.abs(_macroPct.c - ratio.c) <= 2 &&
           Math.abs(_macroPct.f - ratio.f) <= 2) {
-        return MACRO_PRESET_LABELS[key];
+        return key;
       }
     }
-    return 'Custom';
+    return 'custom';
   })();
   function applyMacroPreset(name) {
     const preset = MACRO_PRESETS[name];
@@ -660,22 +696,30 @@
       carbohydrates: { sharedGoal: true, isMin: false, showInDiary: true, showInStats: true, ...(g.carbohydrates || {}), isPercent: false, max: cG, min: undefined, days: Array(7).fill(cG) },
       fat:           { sharedGoal: true, isMin: false, showInDiary: true, showInStats: true, ...(g.fat           || {}), isPercent: false, max: fG, min: undefined, days: Array(7).fill(fG) },
     }));
-    showSuccess('Macros set');
+    showSuccess($_('goal_interactions.macros_saved'));
   }
 
   // ── All-fields filter (desktop search input) ───────────────────────────
   let _allFieldsQuery = '';
-  function _matchesQuery(stat) {
-    const q = foldText(_allFieldsQuery).trim();
-    if (!q) return true;
-    return foldText((stat.label || stat.id) + '').includes(q);
+  function filterFields(fields, query, translate) {
+    if (!query.trim()) return fields;
+    return fields.filter(stat => coversFolded(`${goalLabel(stat, translate)} ${stat.label} ${stat.id}`, query));
   }
+  $: filteredBodyStats = filterFields(bodyStatsWithUnit, _allFieldsQuery, $_);
+  $: filteredNutrients = filterFields(allNutrients, _allFieldsQuery, $_);
+  $: filteredWellness = filterFields(wellnessFields, _allFieldsQuery, $_);
 
   // ── Reset-all-goals (rail button on desktop) ───────────────────────────
-  function _resetAllGoals() {
-    if (!confirm('Remove ALL goals? This clears every configured goal and cannot be undone.')) return;
+  async function _resetAllGoals() {
+    if (!await confirmDialog({
+      title: $_('goal_interactions.reset_title'),
+      message: $_('goal_interactions.reset_message'),
+      confirmText: $_('ui_copy.routes_goals.reset_all'),
+      cancelText: $_('goals_page.templates.cancel'),
+      dangerous: true,
+    })) return;
     goals.set({});
-    showSuccess('Goals cleared');
+    showSuccess($_('goal_interactions.cleared'));
   }
 
   function getPct(stat, totals, bodyStats, wellness, recent) {
@@ -694,13 +738,13 @@
   <!-- Tabs -->
   <div class="tab-bar">
     <button class="tab-btn" class:active={activeTab==='yours'} on:click={() => activeTab='yours'}>
-      Your Goals
+      {$_('ui_copy.routes_goals.your_goals')}
     </button>
     <button class="tab-btn" class:active={activeTab==='all'} on:click={() => activeTab='all'}>
-      All Fields
+      {$_('ui_copy.routes_goals.all_fields')}
     </button>
     <button class="tab-btn" class:active={activeTab==='templates'} on:click={() => activeTab='templates'}>
-      Templates
+      {$_('diary.activity.suggest.templates')}
     </button>
   </div>
 
@@ -708,22 +752,22 @@
   <!-- Desktop three-pane wrapper (≥1280px). On mobile / force-mobile-layout
        .goals-body is a plain block; the rails are display:none. -->
   <div class="goals-body" bind:this={goalsBodyEl} class:fold-pages={goalsFoldPages}
-    style={goalsFoldPages ? `--goals-left-w: ${goalsFoldLeftW}px; --goals-hinge: ${goalsHinge}px;` : ''}>
+    style={goalsFoldPages ? `--goals-start-w: ${goalsFoldStartW}px; --goals-hinge: ${goalsHinge}px;` : ''}>
 
     <!-- ─── LEFT RAIL (desktop only) ────────────────────────────────────── -->
     <aside class="goals-left-rail">
-      <div class="goals-rail-heading">Navigate</div>
+      <div class="goals-rail-heading">{$_('ui_copy.routes_goals.navigate')}</div>
       <button class="goals-rail-nav" class:active={activeTab === 'yours'} on:click={() => activeTab = 'yours'}>
         <span class="material-symbols-rounded">flag</span>
-        Your Goals
+        {$_('ui_copy.routes_goals.your_goals')}
       </button>
       <button class="goals-rail-nav" class:active={activeTab === 'all'} on:click={() => activeTab = 'all'}>
         <span class="material-symbols-rounded">list</span>
-        All Fields
+        {$_('ui_copy.routes_goals.all_fields')}
       </button>
       <button class="goals-rail-nav" class:active={activeTab === 'templates'} on:click={() => activeTab = 'templates'}>
         <span class="material-symbols-rounded">bookmark</span>
-        Templates
+        {$_('diary.activity.suggest.templates')}
       </button>
 
       <div class="goals-rail-heading" style="margin-top:16px">{$_('settings_goals.calorie_goal_mode')}</div>
@@ -732,7 +776,7 @@
           on:click={() => calorieGoalMode.set('fixed')}>{$_('settings_goals.mode_fixed')}</button>
         <button class="seg-opt" class:seg-active={$calorieGoalMode === 'dynamic'}
           disabled={!_hasWearable}
-          title={!_hasWearable ? 'Connect a wearable in Wellness first' : ''}
+          title={!_hasWearable ? $_('goal_interactions.connect_wearable') : ''}
           on:click={() => _hasWearable && calorieGoalMode.set('dynamic')}>{$_('settings_goals.mode_dynamic')}</button>
         <button class="seg-opt" class:seg-active={$calorieGoalMode === 'adaptive'}
           on:click={() => calorieGoalMode.set('adaptive')}>{$_('settings_goals.mode_adaptive')}</button>
@@ -740,28 +784,28 @@
       {#if $calorieGoalMode === 'dynamic' || $calorieGoalMode === 'adaptive'}
         <div class="goals-rail-heading" style="margin-top:12px">{$_('settings_goals.goal_factor')}</div>
         <div class="seg-control goals-rail-seg" style="--seg-count:3;--seg-active:{$calorieGoalFactor === 0.8 ? 0 : $calorieGoalFactor === 1.2 ? 2 : 1}">
-          <button class="seg-opt" class:seg-active={$calorieGoalFactor === 0.8} on:click={() => calorieGoalFactor.set(0.8)}>-20%</button>
+          <button class="seg-opt" class:seg-active={$calorieGoalFactor === 0.8} on:click={() => calorieGoalFactor.set(0.8)}>{signedPercent.format(-0.2)}</button>
           <button class="seg-opt" class:seg-active={$calorieGoalFactor === 1.0} on:click={() => calorieGoalFactor.set(1.0)}>{$_('settings_goals.factor_maintain')}</button>
-          <button class="seg-opt" class:seg-active={$calorieGoalFactor === 1.2} on:click={() => calorieGoalFactor.set(1.2)}>+20%</button>
+          <button class="seg-opt" class:seg-active={$calorieGoalFactor === 1.2} on:click={() => calorieGoalFactor.set(1.2)}>{signedPercent.format(0.2)}</button>
         </div>
       {/if}
 
       {#if $calorieGoalMode === 'adaptive' && _adaptiveLoaded}
-        <div class="goals-rail-heading" style="margin-top:12px">Adaptive TDEE</div>
+        <div class="goals-rail-heading" style="margin-top:12px">{$_('goals_page.adaptive.title')}</div>
         <div class="goals-rail-adaptive">
           {#if _adaptive?.ready}
             {@const _tdeeE = Nutrition.displayEnergy(_adaptive.tdee, $energyUnit)}
             <div class="goals-rail-adaptive-line">
-              <span class="text-3 text-sm">Learned TDEE</span>
-              <strong>{_tdeeE.value.toLocaleString()} {_tdeeE.unit}</strong>
+              <span class="text-3 text-sm">{$_('ui_copy.routes_goals.learned_tdee')}</span>
+              <strong>{number.format(_tdeeE.value)} {_tdeeE.unit}</strong>
             </div>
             <div class="goals-rail-adaptive-line">
-              <span class="text-3 text-sm">Confidence</span>
-              <strong>{Math.round((_adaptive.confidence || 0) * 100)}%</strong>
+              <span class="text-3 text-sm">{$_('goals_page.adaptive.confidence')}</span>
+              <strong>{percent.format(_adaptive.confidence || 0)}</strong>
             </div>
             <div class="goals-rail-adaptive-line">
-              <span class="text-3 text-sm">Weight source</span>
-              <strong style="text-transform:capitalize">{_adaptive.weightSource}</strong>
+              <span class="text-3 text-sm">{$_('goals_page.adaptive.weight_source')}</span>
+              <strong>{_weightSourceKey ? $_(_weightSourceKey) : '—'}</strong>
             </div>
           {:else}
             <div class="adaptive-progress-track" style="margin-top:0">
@@ -769,7 +813,7 @@
                 style="width:{Math.min(100, ((_adaptive?.daysAvailable ?? 0) / (_adaptive?.daysRequired ?? 21)) * 100)}%"></div>
             </div>
             <p class="text-3 text-sm" style="margin:6px 0 0">
-              {_adaptive?.daysAvailable ?? 0} / {_adaptive?.daysRequired ?? 21} days
+              {number.format(_adaptive?.daysAvailable ?? 0)} / {number.format(_adaptive?.daysRequired ?? 21)} {$_('settings_wellness.common.days')}
             </p>
           {/if}
         </div>
@@ -782,7 +826,7 @@
         </button>
         <button class="btn btn-ghost" on:click={_resetAllGoals}>
           <span class="material-symbols-rounded" style="font-size:16px;vertical-align:-3px">restart_alt</span>
-          Reset all
+          {$_('ui_copy.routes_goals.reset_all')}
         </button>
       </div>
     </aside>
@@ -800,11 +844,11 @@
             {#if _adaptive?.ready}
               {@const _tdeeE = Nutrition.displayEnergy(_adaptive.tdee, $energyUnit)}
               <div class="adaptive-sub">
-                {@html $_('goals_page.adaptive.learned', { values: { value: _tdeeE.value.toLocaleString(), unit: _tdeeE.unit, trend: (_adaptive.trendKgPerWeek > 0 ? '+' : '') + _adaptive.trendKgPerWeek } })}
+                {@html $_('goals_page.adaptive.learned', { values: { value: number.format(_tdeeE.value), unit: _tdeeE.unit, trend: signedNumber.format(_adaptive.trendKgPerWeek) } })}
               </div>
             {:else}
               <div class="adaptive-sub">
-                {@html $_('goals_page.adaptive.building', { values: { available: _adaptive?.daysAvailable ?? 0, required: _adaptive?.daysRequired ?? 21 } })}
+                {@html $_('goals_page.adaptive.building', { values: { available: number.format(_adaptive?.daysAvailable ?? 0), required: number.format(_adaptive?.daysRequired ?? 21) } })}
               </div>
             {/if}
           </div>
@@ -816,9 +860,9 @@
         {#if _adaptive?.ready}
           {@const _todayE = Nutrition.displayEnergy(_effectiveCalGoal, $energyUnit)}
           <div class="adaptive-stats">
-            <div><span class="text-3 text-sm">{$_('goals_page.adaptive.today_goal')}</span><br><strong>{_todayE.value.toLocaleString()} {_todayE.unit}</strong></div>
-            <div><span class="text-3 text-sm">{$_('goals_page.adaptive.confidence')}</span><br><strong>{Math.round((_adaptive.confidence || 0) * 100)}%</strong></div>
-            <div><span class="text-3 text-sm">{$_('goals_page.adaptive.weight_source')}</span><br><strong style="text-transform:capitalize">{_adaptive.weightSource}</strong></div>
+            <div><span class="text-3 text-sm">{$_('goals_page.adaptive.today_goal')}</span><br><strong>{number.format(_todayE.value)} {_todayE.unit}</strong></div>
+            <div><span class="text-3 text-sm">{$_('goals_page.adaptive.confidence')}</span><br><strong>{percent.format(_adaptive.confidence || 0)}</strong></div>
+            <div><span class="text-3 text-sm">{$_('goals_page.adaptive.weight_source')}</span><br><strong>{_weightSourceKey ? $_(_weightSourceKey) : '—'}</strong></div>
           </div>
         {:else}
           <div class="adaptive-progress-track">
@@ -827,7 +871,7 @@
           </div>
           {@const _fixedE = Nutrition.displayEnergy(_fixedGoal, $energyUnit)}
           <p class="text-3 text-sm" style="margin:8px 0 0">
-            {$_('goals_page.adaptive.until_ready', { values: { value: _fixedE.value.toLocaleString(), unit: _fixedE.unit } })}
+            {$_('goals_page.adaptive.until_ready', { values: { value: number.format(_fixedE.value), unit: _fixedE.unit } })}
           </p>
         {/if}
         {#if _showAdaptiveHelp}
@@ -859,33 +903,33 @@
       <div class="card goals-macro-card">
         <div class="goals-macro-head">
           <div>
-            <div class="font-medium">Macros</div>
+            <div class="font-medium">{$_('ui_copy.routes_goals.macros')}</div>
           </div>
         </div>
         <div class="goals-macro-grid">
           <button class="goals-macro-cell" on:click={() => openEdit({ id: 'proteins',      label: 'Protein', unit: 'g' })}>
-            <span class="gm-lbl">Protein</span>
-            <span class="gm-val">{_proteinGoalG ?? '—'}<span class="gm-u">g</span></span>
-            <span class="gm-pct">{_macroPct.p}%</span>
+            <span class="gm-lbl">{$_('quick_calories.protein')}</span>
+            <span class="gm-val">{_proteinGoalG == null ? '—' : number.format(_proteinGoalG)}<span class="gm-u">g</span></span>
+            <span class="gm-pct">{percent.format(_macroPct.p / 100)}</span>
           </button>
           <button class="goals-macro-cell" on:click={() => openEdit({ id: 'carbohydrates', label: 'Carbohydrates', unit: 'g' })}>
-            <span class="gm-lbl">Carbs</span>
-            <span class="gm-val">{_carbsGoalG ?? '—'}<span class="gm-u">g</span></span>
-            <span class="gm-pct">{_macroPct.c}%</span>
+            <span class="gm-lbl">{$_('quick_calories.carbs')}</span>
+            <span class="gm-val">{_carbsGoalG == null ? '—' : number.format(_carbsGoalG)}<span class="gm-u">g</span></span>
+            <span class="gm-pct">{percent.format(_macroPct.c / 100)}</span>
           </button>
           <button class="goals-macro-cell" on:click={() => openEdit({ id: 'fat',           label: 'Fat', unit: 'g' })}>
-            <span class="gm-lbl">Fat</span>
-            <span class="gm-val">{_fatGoalG ?? '—'}<span class="gm-u">g</span></span>
-            <span class="gm-pct">{_macroPct.f}%</span>
+            <span class="gm-lbl">{$_('diary_deep.fat')}</span>
+            <span class="gm-val">{_fatGoalG == null ? '—' : number.format(_fatGoalG)}<span class="gm-u">g</span></span>
+            <span class="gm-pct">{percent.format(_macroPct.f / 100)}</span>
           </button>
         </div>
         <div class="goals-macro-presets">
-          <button class="chip" class:chip-active={_currentPreset === 'Balanced'} on:click={() => applyMacroPreset('balanced')}>Balanced 30/40/30</button>
-          <button class="chip" class:chip-active={_currentPreset === 'Keto'} on:click={() => applyMacroPreset('keto')}>Keto 25/5/70</button>
-          <button class="chip" class:chip-active={_currentPreset === 'High-Protein'} on:click={() => applyMacroPreset('high-protein')}>High-Protein 40/30/30</button>
+          <button class="chip" class:chip-active={_currentPreset === 'balanced'} on:click={() => applyMacroPreset('balanced')}>{$_('ui_copy.routes_goals.balanced')}</button>
+          <button class="chip" class:chip-active={_currentPreset === 'keto'} on:click={() => applyMacroPreset('keto')}>{$_('ui_copy.routes_goals.keto')}</button>
+          <button class="chip" class:chip-active={_currentPreset === 'high-protein'} on:click={() => applyMacroPreset('high-protein')}>{$_('ui_copy.routes_goals.high_protein')}</button>
           {#if _currentPreset}
-            <span class="goals-macro-current" title="Ratio matches this preset (±2% tolerance)">
-              Currently: <strong>{_currentPreset}</strong>
+            <span class="goals-macro-current" title={$_('ui_copy.routes_goals.ratio_matches_this_preset_tolerance')}>
+              {$_('ui_copy.routes_goals.currently')} <strong>{$_(MACRO_PRESET_LABELS[_currentPreset])}</strong>
             </span>
           {/if}
         </div>
@@ -905,19 +949,19 @@
               {#if i > 0}<div class="divider"></div>{/if}
               <button class="goal-row" on:click={() => openEdit(stat)}>
                 <div class="goal-info">
-                  <span class="font-medium">{stat.label}</span>
+                  <span class="font-medium">{goalLabel(stat, $_)}</span>
                   {#if getTarget(stat) != null}
                     {@const pct = getPct(stat, todayTotals, todayBodyStats, todayWellness, recentBodyStats)}
                     {@const tgt = getTarget(stat)}
                     {@const cur = getTodayValue(stat, todayTotals, todayBodyStats, todayWellness, recentBodyStats)}
                     {@const isMin = $goals[_goalStorageId(stat.id)]?.isMin}
                     {@const bad = cur != null && tgt != null && (isMin ? cur < tgt : cur > tgt)}
-                    {@const stale = getBodyStatStaleness(stat, recentBodyStats)}
+                    {@const stale = getBodyStatStaleness(stat, recentBodyStats, $dateFormat, $locale, $_)}
                     <div class="goal-progress-bar">
                       <div class="goal-progress-fill" class:over={bad} style="width:{pct}%"></div>
                     </div>
                     <span class="text-3 text-sm">
-                      {_fmtProgress(cur, tgt, stat.unit || '')}
+                      {_fmtProgress(cur, tgt, goalUnit(stat.unit, $_), number)}
                       {#if isMin}<span style="opacity:0.6">{$_('goals_page.row.min')}</span>{/if}
                       {#if stale}<span class="goal-stale" title={$_('goals_page.row.stale_tip')}>· {stale}</span>{/if}
                     </span>
@@ -927,11 +971,11 @@
                 </div>
                 {#if _statsIdForGoal(stat)}
                   <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-                    title="View trend" aria-label="View trend in Statistics"
+                    title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
                     on:click|stopPropagation={() => _openStatsForGoal(stat)}
                     on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openStatsForGoal(stat); } }}>trending_up</span>
                 {/if}
-                <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+                <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
               </button>
             {/each}
           </div>
@@ -944,7 +988,7 @@
               {#if i > 0}<div class="divider"></div>{/if}
               <button class="goal-row" on:click={() => openEdit(stat)}>
                 <div class="goal-info">
-                  <span class="font-medium">{stat.label}{#if (stat.id === 'calories' || stat.id === 'kilojoules') && $calorieGoalMode === 'dynamic' && _dynamicCaloriesOut != null} ⚡{:else if (stat.id === 'calories' || stat.id === 'kilojoules') && $calorieGoalMode === 'adaptive' && _adaptive?.ready} 📈{/if}</span>
+                  <span class="font-medium">{goalLabel(stat, $_)}{#if (stat.id === 'calories' || stat.id === 'kilojoules') && $calorieGoalMode === 'dynamic' && _dynamicCaloriesOut != null} ⚡{:else if (stat.id === 'calories' || stat.id === 'kilojoules') && $calorieGoalMode === 'adaptive' && _adaptive?.ready} 📈{/if}</span>
                   {#if getTarget(stat) != null}
                     {@const _isEnergy = stat.id === 'calories' || stat.id === 'kilojoules'}
                     {@const _dynAdapt = _isEnergy && ($calorieGoalMode === 'dynamic' || ($calorieGoalMode === 'adaptive' && _adaptive?.ready))}
@@ -959,7 +1003,7 @@
                       <div class="goal-progress-fill" class:over={bad} style="width:{pct}%"></div>
                     </div>
                     <span class="text-3 text-sm">
-                      {_fmtProgress(cur, tgt, stat.unit || '')}
+                      {_fmtProgress(cur, tgt, goalUnit(stat.unit, $_), number)}
                       {#if isMin}<span style="opacity:0.6">{$_('goals_page.row.min')}</span>{/if}
                     </span>
                   {:else}
@@ -968,11 +1012,11 @@
                 </div>
                 {#if _statsIdForGoal(stat)}
                   <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-                    title="View trend" aria-label="View trend in Statistics"
+                    title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
                     on:click|stopPropagation={() => _openStatsForGoal(stat)}
                     on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openStatsForGoal(stat); } }}>trending_up</span>
                 {/if}
-                <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+                <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
               </button>
             {/each}
           </div>
@@ -989,13 +1033,13 @@
             <div class="goal-progress-bar">
               <div class="goal-progress-fill" style="width:{waterPct}%"></div>
             </div>
-            <span class="text-3 text-sm">{waterTodayDisplay.toLocaleString()} / {waterGoalDisplay.toLocaleString()} {$waterUnit}</span>
+            <span class="text-3 text-sm">{number.format(waterTodayDisplay)} / {number.format(waterGoalDisplay)} {$waterUnit}</span>
           </div>
           <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-            title="View trend" aria-label="View trend in Statistics"
+            title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
             on:click|stopPropagation={() => push('#/statistics?metric=water&range=1M')}
             on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); push('#/statistics?metric=water&range=1M'); } }}>trending_up</span>
-          <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+          <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
         </button>
       </div>
 
@@ -1006,7 +1050,7 @@
             {#if i > 0}<div class="divider"></div>{/if}
             <button class="goal-row" on:click={() => openEdit(stat)}>
               <div class="goal-info">
-                <span class="font-medium">{stat.label}</span>
+                <span class="font-medium">{goalLabel(stat, $_)}</span>
                 {#if getTarget(stat) != null}
                   {@const pct = getPct(stat, todayTotals, todayBodyStats, todayWellness, recentBodyStats)}
                   {@const tgt = getTarget(stat)}
@@ -1014,18 +1058,18 @@
                   <div class="goal-progress-bar">
                     <div class="goal-progress-fill" style="width:{pct}%"></div>
                   </div>
-                  <span class="text-3 text-sm">{_fmtProgress(cur, tgt, stat.unit)}</span>
+                  <span class="text-3 text-sm">{_fmtProgress(cur, tgt, goalUnit(stat.unit, $_), number)}</span>
                 {:else}
                   <span class="text-3 text-sm">{$_('goals_page.row.not_set')}</span>
                 {/if}
               </div>
               {#if _statsIdForGoal(stat)}
                 <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-                  title="View trend" aria-label="View trend in Statistics"
+                  title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
                   on:click|stopPropagation={() => _openStatsForGoal(stat)}
                   on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openStatsForGoal(stat); } }}>trending_up</span>
               {/if}
-              <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+              <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
             </button>
           {/each}
         </div>
@@ -1037,27 +1081,27 @@
 
       <div class="goals-all-filter">
         <span class="material-symbols-rounded">search</span>
-        <input type="search" placeholder="Filter nutrients…" bind:value={_allFieldsQuery} />
+        <input type="search" placeholder={$_('ui_copy.routes_goals.filter_nutrients')} bind:value={_allFieldsQuery} />
       </div>
 
       <!-- Body Stats -->
       <p class="section-title">{$_('goals_page.sections.body_stats')}</p>
       <div class="card goals-all-card">
-        {#each bodyStatsWithUnit.filter(_matchesQuery) as stat, i}
+        {#each filteredBodyStats as stat, i}
           {#if i > 0}<div class="divider"></div>{/if}
           <button class="goal-row" class:goal-row-set={getTarget(stat) != null} on:click={() => openEdit(stat)}>
             <div class="goal-info">
-              <span class="font-medium">{stat.label}</span>
+              <span class="font-medium">{goalLabel(stat, $_)}</span>
               {#if $goals[_goalStorageId(stat.id)]}
                 {@const pct = getPct(stat, todayTotals, todayBodyStats, todayWellness, recentBodyStats)}
                 {@const tgt = getTarget(stat)}
                 {@const cur = getTodayValue(stat, todayTotals, todayBodyStats, todayWellness, recentBodyStats)}
-                {@const stale = getBodyStatStaleness(stat, recentBodyStats)}
+                {@const stale = getBodyStatStaleness(stat, recentBodyStats, $dateFormat, $locale, $_)}
                 <div class="goal-progress-bar">
                   <div class="goal-progress-fill" style="width:{pct}%"></div>
                 </div>
                 <span class="text-3 text-sm">
-                  {_fmtProgress(cur, tgt, stat.unit)}
+                  {_fmtProgress(cur, tgt, goalUnit(stat.unit, $_), number)}
                   {#if stale}<span class="goal-stale" title={$_('goals_page.row.stale_tip')}>· {stale}</span>{/if}
                 </span>
               {:else}
@@ -1066,11 +1110,11 @@
             </div>
             {#if _statsIdForGoal(stat)}
               <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-                title="View trend" aria-label="View trend in Statistics"
+                title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
                 on:click|stopPropagation={() => _openStatsForGoal(stat)}
                 on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openStatsForGoal(stat); } }}>trending_up</span>
             {/if}
-            <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+            <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
           </button>
         {/each}
       </div>
@@ -1078,11 +1122,11 @@
       <!-- Nutrients -->
       <p class="section-title">{$_('goals_page.sections.nutrients')}</p>
       <div class="card goals-all-card">
-        {#each allNutrients.filter(_matchesQuery) as stat, i}
+        {#each filteredNutrients as stat, i}
           {#if i > 0}<div class="divider"></div>{/if}
           <button class="goal-row" class:goal-row-set={getTarget(stat) != null} on:click={() => openEdit(stat)}>
             <div class="goal-info">
-              <span class="font-medium">{stat.label}</span>
+              <span class="font-medium">{goalLabel(stat, $_)}</span>
               {#if $goals[_goalStorageId(stat.id)]}
                 {@const pct = getPct(stat, todayTotals, todayBodyStats, todayWellness, recentBodyStats)}
                 {@const tgt = getTarget(stat)}
@@ -1090,18 +1134,18 @@
                 <div class="goal-progress-bar">
                   <div class="goal-progress-fill" style="width:{pct}%"></div>
                 </div>
-                <span class="text-3 text-sm">{_fmtProgress(cur, tgt, stat.unit)}</span>
+                <span class="text-3 text-sm">{_fmtProgress(cur, tgt, goalUnit(stat.unit, $_), number)}</span>
               {:else}
                 <span class="text-3 text-sm" style="opacity:0.4">{$_('goals_page.row.no_goal')}</span>
               {/if}
             </div>
             {#if _statsIdForGoal(stat)}
               <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-                title="View trend" aria-label="View trend in Statistics"
+                title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
                 on:click|stopPropagation={() => _openStatsForGoal(stat)}
                 on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openStatsForGoal(stat); } }}>trending_up</span>
             {/if}
-            <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+            <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
           </button>
         {/each}
       </div>
@@ -1115,13 +1159,13 @@
             <div class="goal-progress-bar">
               <div class="goal-progress-fill" style="width:{waterPct}%"></div>
             </div>
-            <span class="text-3 text-sm">{waterTodayDisplay.toLocaleString()} / {waterGoalDisplay.toLocaleString()} {$waterUnit}</span>
+            <span class="text-3 text-sm">{number.format(waterTodayDisplay)} / {number.format(waterGoalDisplay)} {$waterUnit}</span>
           </div>
           <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-            title="View trend" aria-label="View trend in Statistics"
+            title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
             on:click|stopPropagation={() => push('#/statistics?metric=water&range=1M')}
             on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); push('#/statistics?metric=water&range=1M'); } }}>trending_up</span>
-          <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+          <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
         </button>
       </div>
 
@@ -1129,13 +1173,13 @@
       {#if $wellnessEnabled}
         <p class="section-title">{$_('goals_page.sections.wellness')}</p>
         <div class="card goals-all-card">
-          {#each WELLNESS_GOALS.filter(_matchesQuery) as stat, i}
+          {#each filteredWellness as stat, i}
             {@const _kjMode = stat.id === 'calories_out' && $energyUnit === 'kJ'}
             {@const _statUnit = _kjMode ? 'kJ' : stat.unit}
             {#if i > 0}<div class="divider"></div>{/if}
             <button class="goal-row" class:goal-row-set={getTarget(stat) != null} on:click={() => openEdit(stat)}>
               <div class="goal-info">
-                <span class="font-medium">{stat.label}</span>
+                <span class="font-medium">{goalLabel(stat, $_)}</span>
                 {#if $goals[_goalStorageId(stat.id)]}
                   {@const pct = getPct(stat, todayTotals, todayBodyStats, todayWellness, recentBodyStats)}
                   {@const _tgtRaw = getTarget(stat)}
@@ -1145,18 +1189,18 @@
                   <div class="goal-progress-bar">
                     <div class="goal-progress-fill" style="width:{pct}%"></div>
                   </div>
-                  <span class="text-3 text-sm">{_fmtProgress(cur, tgt, _statUnit)}</span>
+                  <span class="text-3 text-sm">{_fmtProgress(cur, tgt, goalUnit(_statUnit, $_), number)}</span>
                 {:else}
                   <span class="text-3 text-sm" style="opacity:0.4">{$_('goals_page.row.no_goal')}</span>
                 {/if}
               </div>
               {#if _statsIdForGoal(stat)}
                 <span class="goal-trend material-symbols-rounded" role="button" tabindex="0"
-                  title="View trend" aria-label="View trend in Statistics"
+                  title={$_('goal_interactions.trend')} aria-label={$_('goal_interactions.trend_in_statistics')}
                   on:click|stopPropagation={() => _openStatsForGoal(stat)}
                   on:keydown|stopPropagation={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _openStatsForGoal(stat); } }}>trending_up</span>
               {/if}
-              <span class="material-symbols-rounded text-3" style="font-size:18px">chevron_right</span>
+              <span class="material-symbols-rounded text-3 goal-chevron" style="font-size:18px">chevron_right</span>
             </button>
           {/each}
         </div>
@@ -1187,20 +1231,22 @@
                  hitting Apply. {@const}s must be direct children
                  of the {#each}, so they're hoisted here even
                  though they're only referenced deeper below. -->
-            {@const _tKcal = tpl.goals?.calories?.max ?? tpl.goals?.calories?.min}
-            {@const _tP    = tpl.goals?.proteins?.max ?? tpl.goals?.proteins?.min}
-            {@const _tC    = tpl.goals?.carbohydrates?.max ?? tpl.goals?.carbohydrates?.min}
-            {@const _tF    = tpl.goals?.fat?.max ?? tpl.goals?.fat?.min}
+            {@const templateGoals = _migrateKilojoulesGoal(tpl.goals) || {}}
+            {@const _tKcal = templateGoals.calories?.max ?? templateGoals.calories?.min}
+            {@const _tEnergy = _tKcal == null ? null : Nutrition.displayEnergy(_tKcal, $energyUnit)}
+            {@const _tP = macroGoalGrams(templateGoals.proteins, _tKcal ?? 2000, MACRO_DENSITY.proteins)}
+            {@const _tC = macroGoalGrams(templateGoals.carbohydrates, _tKcal ?? 2000, MACRO_DENSITY.carbohydrates)}
+            {@const _tF = macroGoalGrams(templateGoals.fat, _tKcal ?? 2000, MACRO_DENSITY.fat)}
             <div class="tpl-row">
               <div class="tpl-info">
-                <span class="font-medium">{tpl.name}</span>
-                <span class="text-3 text-sm">{formatDate(tpl.createdAt)} · {$_('goals_page.templates.goals_count', { values: { count: tpl.goalCount || Object.keys(tpl.goals).filter(k => tpl.goals[k]?.min != null || tpl.goals[k]?.max != null).length + (tpl.waterGoalMl > 0 ? 1 : 0) } })}</span>
-                {#if _tKcal || _tP || _tC || _tF}
+                <span class="font-medium"><bdi>{tpl.name}</bdi></span>
+                <span class="text-3 text-sm">{goalDate(tpl.createdAt, $dateFormat, $locale)} · {$_('goals_page.templates.goals_count', { values: { count: number.format(tpl.goalCount ?? countGoals(templateGoals, tpl.waterGoalMl)) } })}</span>
+                {#if _tEnergy || _tP || _tC || _tF}
                   <div class="tpl-preview-chips">
-                    {#if _tKcal}<span class="tpl-chip">{_tKcal.toLocaleString()} kcal</span>{/if}
-                    {#if _tP}<span class="tpl-chip tpl-chip-p">P {_tP}g</span>{/if}
-                    {#if _tC}<span class="tpl-chip tpl-chip-c">C {_tC}g</span>{/if}
-                    {#if _tF}<span class="tpl-chip tpl-chip-f">F {_tF}g</span>{/if}
+                    {#if _tEnergy}<span class="tpl-chip">{number.format(_tEnergy.value)} {_tEnergy.unit}</span>{/if}
+                    {#if _tP}<span class="tpl-chip tpl-chip-p">{$_('quick_calories.protein')} {number.format(_tP)} g</span>{/if}
+                    {#if _tC}<span class="tpl-chip tpl-chip-c">{$_('quick_calories.carbs')} {number.format(_tC)} g</span>{/if}
+                    {#if _tF}<span class="tpl-chip tpl-chip-f">{$_('diary_deep.fat')} {number.format(_tF)} g</span>{/if}
                   </div>
                 {/if}
               </div>
@@ -1223,7 +1269,7 @@
 
     <!-- ─── RIGHT RAIL — live preview (desktop only) ─────────────────────── -->
     <aside class="goals-right-rail">
-      <div class="goals-rail-heading">Preview</div>
+      <div class="goals-rail-heading">{$_('settings_nutrition_import.preview')}</div>
 
       <div class="goals-preview-ring">
         {#key `${_effectiveCalGoal}-${_proteinGoalG}-${_carbsGoalG}-${_fatGoalG}`}
@@ -1240,22 +1286,27 @@
         {/key}
       </div>
 
-      <div class="goals-preview-macrobar" title="Macro split by kcal">
+      <div class="goals-preview-macrobar" title={$_('ui_copy.routes_goals.macro_split_by_kcal')}>
         {#if _macroKcalSum > 0}
-          <div class="gp-seg gp-p" style="width:{_macroPct.p}%" title="Protein {_macroPct.p}%"></div>
-          <div class="gp-seg gp-c" style="width:{_macroPct.c}%" title="Carbs {_macroPct.c}%"></div>
-          <div class="gp-seg gp-f" style="width:{_macroPct.f}%" title="Fat {_macroPct.f}%"></div>
+          <div class="gp-seg gp-p" style="width:{_macroPct.p}%" title="{$_('quick_calories.protein')} {percent.format(_macroPct.p / 100)}"></div>
+          <div class="gp-seg gp-c" style="width:{_macroPct.c}%" title="{$_('quick_calories.carbs')} {percent.format(_macroPct.c / 100)}"></div>
+          <div class="gp-seg gp-f" style="width:{_macroPct.f}%" title="{$_('diary_deep.fat')} {percent.format(_macroPct.f / 100)}"></div>
         {:else}
           <div class="gp-seg gp-empty" style="width:100%"></div>
         {/if}
       </div>
       <div class="goals-preview-sum">
-        P {_proteinGoalG ?? '—'}g · C {_carbsGoalG ?? '—'}g · F {_fatGoalG ?? '—'}g
-        {#if _macroKcalSum > 0}= {Math.round(_macroKcalSum).toLocaleString()} kcal{/if}
+        {$_('quick_calories.protein')} {_proteinGoalG == null ? '—' : number.format(_proteinGoalG)} g
+        · {$_('quick_calories.carbs')} {_carbsGoalG == null ? '—' : number.format(_carbsGoalG)} g
+        · {$_('diary_deep.fat')} {_fatGoalG == null ? '—' : number.format(_fatGoalG)} g
+        {#if _macroKcalSum > 0}
+          {@const energy = Nutrition.displayEnergy(_macroKcalSum, $energyUnit)}
+          = {number.format(energy.value)} {energy.unit}
+        {/if}
       </div>
 
       {#if _goalWarnings.length}
-        <div class="goals-rail-heading" style="margin-top:14px">Notes</div>
+        <div class="goals-rail-heading" style="margin-top:14px">{$_('food_editor.card_notes')}</div>
         <div class="goals-preview-warnings">
           {#each _goalWarnings as w}
             <div class="gp-warn gp-warn-{w.level}">
@@ -1282,13 +1333,13 @@
        and users think they need to enter milligrams. Default nutrients
        moved to 'mcg' in nutrition.js; this catches legacy custom
        nutrients still stored with 'µg' as their unit. -->
-  {@const _editUnit = _rawUnit === 'µg' ? 'mcg' : _rawUnit}
+  {@const _editUnit = goalUnit(_rawUnit === 'µg' ? 'mcg' : _rawUnit, $_)}
   <div use:portal class="sheet-backdrop" role="dialog" aria-modal="true"
     on:click={() => { if (!_gLock) editOpen = false; }} use:closeOnBack={() => editOpen = false} on:keydown={() => {}}>
     <div class="sheet-panel" on:click|stopPropagation on:keydown={() => {}}>
       <div class="sheet-handle"></div>
       <div class="sheet-header">
-        <h3 class="sheet-title">{editStat.label} {_editUnit ? '('+_editUnit+')' : ''}</h3>
+        <h3 class="sheet-title">{goalLabel(editStat, $_)} {_editUnit ? '('+_editUnit+')' : ''}</h3>
       </div>
       <div class="sheet-body" bind:this={_editGoalSheetEl} on:keydown={_onEditGoalKey}>
 
@@ -1363,17 +1414,17 @@
         {#if editShared}
           <label class="form-label">{$_('goals_page.editor.value_label', { values: { unit: editIsPercent ? $_('goals_page.editor.value_percent_of_cal') : (_editUnit || '') } })}</label>
           <input class="input" type="text" inputmode="decimal" use:decimalInput
-            placeholder="0" bind:value={editVal0} />
+            placeholder={inputNumber.format(0)} bind:value={editVal0} />
         {:else}
-          {#each DAYS as day, i}
-            <label class="form-label">{$_('goals_page.editor.value_label_day', { values: { day, unit: editIsPercent ? $_('goals_page.editor.value_percent_of_cal') : (_editUnit || '') } })}</label>
+          {#each weekdays as { index, label } (index)}
+            <label class="form-label">{$_('goals_page.editor.value_label_day', { values: { day: label, unit: editIsPercent ? $_('goals_page.editor.value_percent_of_cal') : (_editUnit || '') } })}</label>
             <input class="input" type="text" inputmode="decimal" use:decimalInput
-              placeholder="0" bind:value={editDayVals[i]} style="margin-bottom:8px" />
+              placeholder={inputNumber.format(0)} bind:value={editDayVals[index]} style="margin-bottom:8px" />
           {/each}
         {/if}
       </div>
       <div class="sheet-footer">
-        {#if $goals[editStat?.id]}
+        {#if $goals[_goalStorageId(editStat.id)]}
           <button class="btn btn-danger w-full" style="margin-bottom:8px" on:click={deleteGoal}>
             {$_('goals_page.editor.remove_goal')}
           </button>
@@ -1414,7 +1465,7 @@
         <input class="input" placeholder={$_('goals_page.templates.template_placeholder')} bind:value={templateName}
           on:keydown={e => e.key === 'Enter' && saveTemplate()} />
         <p class="text-3 text-sm" style="margin-top:4px">
-          {$_('goals_page.templates.snapshot_hint', { values: { count: Object.keys($goals).filter(k => $goals[k]?.min != null || $goals[k]?.max != null).length + ($waterGoalMl > 0 ? 1 : 0) } })}
+          {$_('goals_page.templates.snapshot_hint', { values: { count: number.format(countGoals($goals, $waterGoalMl)) } })}
         </p>
       </div>
       <div class="sheet-footer">
@@ -1433,8 +1484,8 @@
       <div class="sheet-handle"></div>
       <div class="sheet-header"><h3 class="sheet-title">{$_('goals_page.templates.apply_title')}</h3></div>
       <div class="sheet-body">
-        <p>{@html $_('goals_page.templates.apply_confirm', { values: { name: showApplyConfirm.name } })}</p>
-        <p class="text-3 text-sm">{$_('goals_page.templates.apply_desc', { values: { count: showApplyConfirm.goalCount || Object.keys(showApplyConfirm.goals).filter(k => showApplyConfirm.goals[k]?.min != null || showApplyConfirm.goals[k]?.max != null).length + (showApplyConfirm.waterGoalMl > 0 ? 1 : 0) } })}</p>
+        <p>{$_('goal_interactions.apply_named', { values: { name: showApplyConfirm.name } })}</p>
+        <p class="text-3 text-sm">{$_('goals_page.templates.apply_desc', { values: { count: number.format(showApplyConfirm.goalCount ?? countGoals(showApplyConfirm.goals, showApplyConfirm.waterGoalMl)) } })}</p>
       </div>
       <div class="sheet-footer" style="display:flex;flex-direction:column;gap:8px">
         <button class="btn btn-primary w-full" on:click={() => applyTemplate(showApplyConfirm)}>{$_('goals_page.templates.apply')}</button>
@@ -1458,12 +1509,13 @@
   }
   .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 
-  .card { border-left: 3px solid var(--accent); }
+  .card { border-inline-start: 3px solid var(--accent); }
+  :global([dir="rtl"]) .goal-chevron { transform: scaleX(-1); }
 
   .adaptive-card {
     padding: 14px 16px;
     margin-bottom: 12px;
-    border-left-color: #6366f1;
+    border-inline-start-color: #6366f1;
   }
   .adaptive-header { display: flex; align-items: center; gap: 12px; }
   .adaptive-icon { font-size: 28px; color: #6366f1; flex-shrink: 0; }
@@ -1485,14 +1537,14 @@
     font-size: 13px; line-height: 1.5; color: var(--text-2);
   }
   .adaptive-help p { margin: 0 0 8px; }
-  .adaptive-help ol, .adaptive-help ul { margin: 0 0 8px; padding-left: 20px; }
+  .adaptive-help ol, .adaptive-help ul { margin: 0 0 8px; padding-inline-start: 20px; }
   .adaptive-help li { margin-bottom: 4px; }
 
   .goal-row {
     display: flex; align-items: center; gap: 12px;
     padding: 12px 16px; width: 100%;
     background: none; border: none; cursor: pointer;
-    text-align: left; color: var(--text-1);
+    text-align: start; color: var(--text-1);
     transition: background var(--dur-fast);
   }
   .goal-row:active { background: var(--surface-2); }
@@ -1503,7 +1555,7 @@
      when the class is applied (Your Goals rows are all set by
      definition — no distinction there). */
   .goal-row.goal-row-set {
-    border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    border-inline-start: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
   }
   .goal-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
   .divider { height: 1px; background: var(--border); margin: 0 16px; }
@@ -1546,7 +1598,7 @@
     color: var(--text-3);
     opacity: 0.7;
     font-style: italic;
-    margin-left: 2px;
+    margin-inline-start: 2px;
   }
   .empty-state {
     display: flex; flex-direction: column; align-items: center;
@@ -1651,6 +1703,8 @@
   }
   .toggle-switch input:checked ~ .toggle-track { background: var(--accent); }
   .toggle-switch input:checked ~ .toggle-track::after { transform: translateX(20px); }
+  :global([dir="rtl"]) .toggle-track::after { left: auto; right: 3px; }
+  :global([dir="rtl"]) .toggle-switch input:checked ~ .toggle-track::after { transform: translateX(-20px); }
 
   /* ────────────────────────────────────────────────────────────────────
      Desktop three-pane layout (Goals redesign)
@@ -1674,7 +1728,7 @@
     padding: 8px 10px;
     margin-bottom: 2px;
     background: none; border: none; cursor: pointer;
-    text-align: left;
+    text-align: start;
     color: var(--text-2);
     font-size: 14px; font-weight: 500;
     border-radius: var(--radius-sm);
@@ -1716,6 +1770,11 @@
     transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
     pointer-events: none;
     z-index: 0;
+  }
+  :global([dir="rtl"] .goals-rail-seg.seg-control::before) {
+    left: auto;
+    right: 3px;
+    transform: translateX(calc(-1 * var(--seg-active, 0) * (100% + 2px)));
   }
   :global(.goals-rail-seg .seg-opt) {
     position: relative;
@@ -1823,7 +1882,7 @@
   }
   .gm-lbl { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
   .gm-val { font-size: 20px; font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; line-height: 1.1; }
-  .gm-u   { font-size: 12px; font-weight: 500; color: var(--text-3); margin-left: 1px; }
+  .gm-u   { font-size: 12px; font-weight: 500; color: var(--text-3); margin-inline-start: 1px; }
   .gm-pct { font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .goals-macro-presets {
     display: flex; flex-wrap: wrap; gap: 6px;
@@ -1856,13 +1915,13 @@
     align-items: center;
     font-size: 11px;
     color: var(--text-3);
-    margin-left: 4px;
+    margin-inline-start: 4px;
     white-space: nowrap;
   }
   .goals-macro-current strong {
     color: var(--text-2);
     font-weight: 600;
-    margin-left: 3px;
+    margin-inline-start: 3px;
   }
 
   /* ─── All-Fields filter input (desktop only; hidden on mobile) ─────── */
@@ -1985,7 +2044,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
     :global(html.fold-book.wide-content) .goals-body.fold-pages {
-      grid-template-columns: var(--goals-left-w) minmax(0, 1fr);
+      grid-template-columns: var(--goals-start-w) minmax(0, 1fr);
       column-gap: var(--goals-hinge);
     }
     :global(html.fold-book.wide-content) .goals-body:not(.fold-pages) .goals-right-rail {

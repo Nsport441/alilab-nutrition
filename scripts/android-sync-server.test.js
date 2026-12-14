@@ -329,7 +329,8 @@ test('settings are kept per account and server, moved once from before, and foll
 
 test("the phone's clock comes from the quickest reply, a push's beating a pull's, and pull replies stamp it on the way out", async () => {
   const src = read('../src/lib/sync.js');
-  const fn = src.slice(src.indexOf('export function betterClockSample'), src.indexOf('\n}\n', src.indexOf('export function betterClockSample')) + 2);
+  const fn = src.match(/export function betterClockSample\([\s\S]+?\r?\n\}/)?.[0];
+  assert.ok(fn, 'found the clock selection function');
   const betterClockSample = new Function(`${fn.replace('export ', '')}; return betterClockSample;`)();
   const at = Date.now();
   const pull = { rtt: 900, kind: 'pull', at, offset: 1000 };

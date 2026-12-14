@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOLS } from '../src/lib/aiChat.js';
 
-const trace = readFileSync(new URL('../src/components/ai/Trace.svelte', import.meta.url), 'utf8');
+const trace = readFileSync(new URL('../src/components/ai/Trace.svelte', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const toolFilter = trace.slice(trace.indexOf('const _cardAwaitingUser'), trace.indexOf('const reply = aiEnvLocked'));
 const desc = (name) => TOOLS.find(t => t.name === name).description;
 

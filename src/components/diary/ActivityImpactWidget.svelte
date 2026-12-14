@@ -1,4 +1,5 @@
 <script>
+  import { _ } from 'svelte-i18n';
   /**
    * Diary → right column → Activity Impact widget.
    *
@@ -42,64 +43,64 @@
   <section class="activity-widget card">
     <header class="aw-header">
       <span class="material-symbols-rounded aw-icon">directions_run</span>
-      <span class="aw-title">Activity impact</span>
+      <span class="aw-title">{$_('ui_copy.components_diary_activity_impact_widget.activity_impact')}</span>
       {#if calorieGoalMode === 'dynamic'}
-        <span class="aw-mode" title="Dynamic goal moves with your wearable's burn">⚡ Dynamic</span>
+        <span class="aw-mode" title={$_('ui_copy.components_diary_activity_impact_widget.dynamic_goal_moves_with_your_wearable_s')}>{$_('ui_copy.components_diary_activity_impact_widget.dynamic')}</span>
       {:else if calorieGoalMode === 'adaptive'}
-        <span class="aw-mode" title="Adaptive goal is learned from your weight trend">📈 Adaptive</span>
+        <span class="aw-mode" title={$_('ui_copy.components_diary_activity_impact_widget.adaptive_goal_is_learned_from_your_weight')}>{$_('ui_copy.components_diary_activity_impact_widget.adaptive')}</span>
       {/if}
     </header>
 
     {#if calorieGoalMode === 'dynamic' && dynamicCaloriesOut != null}
       <div class="aw-body">
         <div class="aw-row">
-          <span class="aw-label">Wearable burn (yesterday)</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.wearable_burn_yesterday')}</span>
           <span class="aw-val">{burnE.value.toLocaleString()} {burnE.unit}</span>
         </div>
         <div class="aw-row">
-          <span class="aw-label">Base goal</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.base_goal')}</span>
           <span class="aw-val">{baseE.value.toLocaleString()} {baseE.unit}</span>
         </div>
         {#if hasActivity}
           <div class="aw-row">
-            <span class="aw-label"><span class="aw-plus">+</span> Today's active</span>
+            <span class="aw-label"><span class="aw-plus">+</span> {$_('ui_copy.components_diary_activity_impact_widget.today_s_active')}</span>
             <span class="aw-val aw-val-active">{activeE.value.toLocaleString()} {activeE.unit}</span>
           </div>
         {/if}
         <div class="aw-row aw-row-total">
-          <span class="aw-label">Adjusted goal</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.adjusted_goal')}</span>
           <span class="aw-val">{adjustedE.value.toLocaleString()} {adjustedE.unit}</span>
         </div>
       </div>
     {:else if calorieGoalMode === 'adaptive' && adaptiveTdee != null}
       <div class="aw-body">
         <div class="aw-row">
-          <span class="aw-label">Learned TDEE (35-day)</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.learned_tdee_day')}</span>
           <span class="aw-val">{tdeeE.value.toLocaleString()} {tdeeE.unit}</span>
         </div>
         {#if hasActivity}
           <div class="aw-row">
-            <span class="aw-label"><span class="aw-plus">+</span> Today's active</span>
+            <span class="aw-label"><span class="aw-plus">+</span> {$_('ui_copy.components_diary_activity_impact_widget.today_s_active')}</span>
             <span class="aw-val aw-val-active">{activeE.value.toLocaleString()} {activeE.unit}</span>
           </div>
         {/if}
         <div class="aw-row aw-row-total">
-          <span class="aw-label">Adjusted goal</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.adjusted_goal')}</span>
           <span class="aw-val">{adjustedE.value.toLocaleString()} {adjustedE.unit}</span>
         </div>
       </div>
     {:else if hasActivity}
       <div class="aw-body">
         <div class="aw-row">
-          <span class="aw-label">Today's active kcal</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.today_s_active_kcal')}</span>
           <span class="aw-val aw-val-active">{activeE.value.toLocaleString()} {activeE.unit}</span>
         </div>
         <div class="aw-row">
-          <span class="aw-label">Base goal</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.base_goal')}</span>
           <span class="aw-val">{baseE.value.toLocaleString()} {baseE.unit}</span>
         </div>
         <div class="aw-row aw-row-total">
-          <span class="aw-label">Adjusted goal</span>
+          <span class="aw-label">{$_('ui_copy.components_diary_activity_impact_widget.adjusted_goal')}</span>
           <span class="aw-val">{adjustedE.value.toLocaleString()} {adjustedE.unit}</span>
         </div>
       </div>

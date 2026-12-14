@@ -1,4 +1,5 @@
 <script>
+  import LanguageSelect from '../components/ui/LanguageSelect.svelte';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { currentUser, userMgmtActive, loadAuthState, signInProblem } from '../stores/auth.js';
@@ -193,9 +194,10 @@
 <div class="login-page">
   <div class="login-card card">
     <div class="login-logo">
-      <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt="AliLab Nutrition" class="logo-img" />
-      <h1 class="login-title">AliLab Nutrition</h1>
+      <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt="" class="logo-img alilab-symbol" />
+      <h1 class="login-title alilab-wordmark">{$_('brand.name')}</h1>
       <p class="text-3 text-sm">{$_('login.subtitle')}</p>
+    <LanguageSelect />
     </div>
 
     {#if $signInProblem}

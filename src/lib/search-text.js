@@ -37,7 +37,12 @@ export function stripAccents(s) {
 export function foldText(s) {
   let out = String(s ?? '').toLowerCase();
   for (const [re, to] of SPECIALS) out = out.replace(re, to);
-  return out.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return out
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/[\u0640\u064b-\u065f\u0670]/g, '')
+    .replace(/\u200c/g, ' ')
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, digit => String(digit.charCodeAt(0) & 0x0f))
+    .normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
 /**

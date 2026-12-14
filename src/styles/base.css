@@ -127,8 +127,8 @@ input, select, textarea { font-family: inherit; }
      LiftTrace's aa9d5a0 + 5fe7280 banner retirement. */
   padding-top: calc(var(--page-top, var(--safe-top)) + 10px);
   padding-bottom: 10px;
-  padding-right: var(--page-px);
-  padding-left: max(var(--page-px), var(--hamburger-clearance, 0px));
+  padding-inline-end: var(--page-px);
+  padding-inline-start: max(var(--page-px), var(--hamburger-clearance, 0px));
 }
 .page-header h1 {
   font-size: 22px;
@@ -410,3 +410,16 @@ body.barcode-scanner-active {
 body.barcode-scanner-active > *:not(.native-scanner-overlay) {
   visibility: hidden !important;
 }
+
+:lang(fa) body {
+  font-family: 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif;
+}
+
+[dir='rtl'] :is(input[type='email'], input[type='url'], input[type='tel'],
+                input[type='time'], input[autocomplete='one-time-code'],
+                input[inputmode='decimal'], input[inputmode='numeric'], code, pre) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir='rtl'] .bidi-arrow { scale: -1 1; }

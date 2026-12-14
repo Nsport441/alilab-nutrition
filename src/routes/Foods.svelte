@@ -1,7 +1,7 @@
 <script>
   import { onMount, onDestroy, tick } from 'svelte';
   import { push, location } from 'svelte-spa-router';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
   import { closeOnBack } from '../lib/back-stack.js';
   import { fade, fly, slide } from 'svelte/transition';
 
@@ -23,6 +23,8 @@
   import { loadEntry } from '../stores/diary.js';
   import { API, USDA, NtApi } from '../lib/api.js';
   import { Nutrition } from '../lib/nutrition.js';
+  import { mealLabel } from '../lib/regional-format.js';
+  import { foldText } from '../lib/search-text.js';
   import { Mealie } from '../lib/mealieApi.js';
   import { CookTrace } from '../lib/cooktraceApi.js';
   import { offlineState } from '../lib/offline-api.js';
@@ -30,7 +32,7 @@
   import { resolveAssetUrl, isNative } from '../lib/platform.js';
   import { itemSourceRef } from '../lib/item-source.js';
   import { offCountryTagToFlag, offCountryTagToName } from '../lib/off-country-flag.js';
-  import { foodsShowThumbnails, foodsShowCategories, foodsShowLabels, foodsShowNotes, foodsSort, mealsSort, recipesSort, foodCategories, foodsShowYesterdayMeals, foodsYesterdayCollapsed, foodsSavedCollapsed, mealNames, usdaEnabled, usdaApiKey, offEnabled, offSearchCountry, offSearchLanguage, foodsDefaultSource, diaryDefaultField, catName as _catName, catDisplay as _catDisplay, pageBanners, bannerStyle, energyUnit } from '../stores/settings.js';
+  import { foodsShowThumbnails, foodsShowCategories, foodsShowLabels, foodsShowNotes, foodsSort, mealsSort, recipesSort, foodCategories, foodsShowYesterdayMeals, foodsYesterdayCollapsed, foodsSavedCollapsed, mealNames, usdaEnabled, usdaApiKey, offEnabled, offSearchCountry, offSearchLanguage, language, foodsDefaultSource, diaryDefaultField, catName as _catName, catDisplay as _catDisplay, pageBanners, bannerStyle, energyUnit } from '../stores/settings.js';
   import { mealIcon } from '../lib/mealIcon.js';
   import { focusDefaultField } from '../lib/default-field.js';
   import { pageScrollTop, restorePageScroll } from '../lib/scroll-anchor.js';
@@ -49,10 +51,13 @@
   $: pickDate  = params.date;
 
   const TABS = [
-    { label: 'Foods',   value: 'foodList' },
-    { label: 'Meals',   value: 'meals' },
-    { label: 'Recipes', value: 'recipes' },
+    { labelKey: 'nav.foods', value: 'foodList', emptyKey: 'catalog.empty_foods', addKey: 'catalog.add_food' },
+    { labelKey: 'catalog.meals', value: 'meals', emptyKey: 'catalog.empty_meals', addKey: 'catalog.add_meal' },
+    { labelKey: 'catalog.recipes', value: 'recipes', emptyKey: 'catalog.empty_recipes', addKey: 'catalog.add_recipe' },
   ];
+  $: localizedTabs = TABS.map(tab => ({ ...tab, label: $_(tab.labelKey) }));
+  $: numbers = new Intl.NumberFormat($locale || 'en');
+
   let activeTab = 0;
   // Reset source + category filter when switching tabs (not when searchSource itself changes)
   let _prevTab = activeTab;
@@ -365,7 +370,7 @@
         NtApi.getGroupMeals(),
         NtApi.getGroupRecipes(),
       ]);
-    } catch(e) { console.error('[foods] group load error:', e); showError('Could not load shared items'); }
+    } catch(e) { console.error('[foods] group load error:', e); showError($_('catalog.shared_load_failed')); }
     finally { loadingGroup = false; }
   }
 
@@ -374,7 +379,7 @@
       const isMeal = activeTab === 1 || activeTab === 2;
       return isMeal ? await NtApi.copyMeal(food.id) : await NtApi.copyFood(food.id);
     } catch(e) {
-      showError('Could not copy item: ' + e.message);
+      showError($_('catalog.item_copy_failed', { values: { error: e.message } }));
       return null;
     }
   }
@@ -764,10 +769,10 @@
   }
 
   function _fuzzyMatch(food, q) {
-    const name  = (food.name  || '').toLowerCase();
-    const brand = (food.brand || '').toLowerCase();
+    const name  = foldText(food.name);
+    const brand = foldText(food.brand);
     const combined = name + (brand ? ' ' + brand : '');
-    const qLow = q.toLowerCase().trim();
+    const qLow = foldText(q).trim();
     if (!qLow) return true;
     // 1. Exact substring (current behavior)
     if (combined.includes(qLow)) return true;
@@ -977,11 +982,11 @@
   async function pickMealieRecipe(summary) {
     try {
       const full = await Mealie.getRecipe(summary.slug);
-      if (!full) { showError('Could not load recipe from Mealie'); return; }
+      if (!full) { showError($_('catalog.recipe_load_failed', { values: { source: 'Mealie' } })); return; }
       const mapped = Mealie.mapRecipe(full);
       openEditor(mapped, 'foodList');
     } catch(e) {
-      showError(_sourcesOffline ? $_('foods.offline.import') : 'Failed to import from Mealie');
+      showError(_sourcesOffline ? $_('foods.offline.import') : $_('catalog.recipe_import_failed', { values: { source: 'Mealie' } }));
     }
   }
 
@@ -994,11 +999,11 @@
   async function pickCooktraceRecipe(summary) {
     try {
       const full = await CookTrace.getRecipe(summary.id);
-      if (!full) { showError('Could not load recipe from CookTrace'); return; }
+      if (!full) { showError($_('catalog.recipe_load_failed', { values: { source: 'CookTrace' } })); return; }
       const mapped = CookTrace.mapRecipe(full);
       openMealEditor(mapped, true);
     } catch (e) {
-      showError(_sourcesOffline ? $_('foods.offline.import') : 'Failed to import from CookTrace');
+      showError(_sourcesOffline ? $_('foods.offline.import') : $_('catalog.recipe_import_failed', { values: { source: 'CookTrace' } }));
     }
   }
 
@@ -1019,7 +1024,7 @@
   // Country change is rare in practice (setting lives in Settings) but keeping
   // the reactive means switching either one takes effect immediately without
   // needing to retype the query.
-  $: { search; searchSource; $offSearchCountry; $offSearchLanguage; onSearch(); }
+  $: { search; searchSource; $offSearchCountry; $offSearchLanguage; $language; onSearch(); }
 
   function _saveScrollState() {
     editorState.foodsScrollY   = pageScrollTop(_foodsBodyEl);
@@ -1088,7 +1093,7 @@
     await addDiaryItem(item, chosenMeal);
     editorState.lastMealAdded = chosenMeal;
     const names = mealNames.get() || ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
-    showSuccess($_('foods.detail.added_to', { values: { meal: names[chosenMeal] || 'meal' } }));
+    showSuccess($_('foods.detail.added_to', { values: { meal: mealLabel(names[chosenMeal], $_) || $_('diary.confirm.clear_all_fallback') } }));
   }
 
   function openMealEditor(item, isRecipe) {
@@ -1169,7 +1174,7 @@
       const mine = await copyAndUse(food);
       if (!mine) return;
       food = mine;
-      showSuccess('Saved to your catalog');
+      showSuccess($_('catalog.saved_to_catalog'));
       await load();
     }
 
@@ -1308,7 +1313,7 @@
           await addDiaryItem({ ...item, quantity: item.quantity || 1 }, Number(pickMeal) || 0, pickDate || undefined);
         }
       }
-      showSuccess(`Added ${foods.length} meal${foods.length > 1 ? 's' : ''} to diary`);
+      showSuccess($_('catalog.meals_added', { values: { count: foods.length } }));
       editorState.lastMealAdded = Number(pickMeal) || 0;
       multiAdding = false;
       history.back();
@@ -1333,7 +1338,7 @@
     // No prompt — add all with defaults
     multiAdding = true;
     for (const food of foods) await _addFoodToDiaryNoNav(food, 1);
-    showSuccess(`Added ${foods.length} item${foods.length > 1 ? 's' : ''} to diary`);
+    showSuccess($_('catalog.added_to_diary', { values: { count: foods.length } }));
     editorState.lastMealAdded = Number(pickMeal) || 0;
     multiAdding = false;
     history.back();
@@ -1353,7 +1358,7 @@
       const food = { ...item.food, portion: newPortion, unit: item.unit, nutrition: scaledNutrition };
       await _addFoodToDiaryNoNav(food, parseDecimal(item.servings) || 1);
     }
-    showSuccess(`Added ${multiPortionItems.length} item${multiPortionItems.length > 1 ? 's' : ''} to diary`);
+    showSuccess($_('catalog.added_to_diary', { values: { count: multiPortionItems.length } }));
     editorState.lastMealAdded = Number(pickMeal) || 0;
     multiAdding = false;
     history.back();
@@ -1451,8 +1456,8 @@
     showBulkDeleteDialog = false;
     exitManageMode();
     await load();
-    if (fail === 0) showSuccess(`Deleted ${ok} ${ok === 1 ? 'item' : 'items'}`);
-    else showError(`Deleted ${ok} of ${ids.length}; ${fail} failed`);
+    if (fail === 0) showSuccess($_('catalog.deleted_items', { values: { count: ok } }));
+    else showError($_('catalog.deletion_partial', { values: { removed: ok, total: ids.length, failed: fail } }));
   }
 
   async function cloneItem(item) {
@@ -1494,11 +1499,11 @@
       cloneItem(selectedItem);
     } else if (detail.value === 'copy') {
       if (selectedItem.id) {
-        copyAndUse(selectedItem).then(() => { showSuccess('Saved to your catalog'); load(); });
+        copyAndUse(selectedItem).then(() => { showSuccess($_('catalog.saved_to_catalog')); load(); });
       } else {
         // External item (OFF/USDA) — create a new local food from it
-        NtApi.createFood(selectedItem).then(() => { showSuccess('Saved to My Foods'); load(); })
-          .catch(e => showError('Could not save: ' + e.message));
+        NtApi.createFood(selectedItem).then(() => { showSuccess($_('catalog.saved_to_my_foods')); load(); })
+          .catch(e => showError($_('catalog.save_failed', { values: { error: e.message } })));
       }
     } else if (detail.value === 'delete') {
       showDeleteDialog = true;
@@ -1717,7 +1722,7 @@
       const imgUrl = liveImgFor(item);
       await addDiaryItem({ ...item, imgUrl }, targetMeal, pickDate);
     }
-    import('../stores/toast.js').then(m => m.showSuccess('Added ' + group.mealName));
+    import('../stores/toast.js').then(m => m.showSuccess($_('catalog.added_named', { values: { name: mealLabel(group.mealName, $_) } })));
     editorState.lastMealAdded = targetMeal;
     history.back();
   }
@@ -1897,14 +1902,14 @@
                   on:touchend={_cancelChipLongPress}
                   on:touchcancel={_cancelChipLongPress}>
             {src.label}
-            {#if offTiersFiltered}<span class="tier-active-dot" title="OFF tier filter active"></span>{/if}
+            {#if offTiersFiltered}<span class="tier-active-dot" title={$_('ui_copy.routes_foods.off_tier_filter_active')}></span>{/if}
           </button>
           <button class="source-chip-caret"
                   class:active={activeChips.off}
                   class:open={offDropdownOpen}
                   bind:this={offCaretEl}
                   on:click={openOffDropdown}
-                  aria-label="Filter OFF results by quality tier"
+                  aria-label={$_('ui_copy.routes_foods.filter_off_results_by_quality_tier')}
                   aria-expanded={offDropdownOpen}>
             <span class="material-symbols-rounded">expand_more</span>
           </button>
@@ -1920,14 +1925,14 @@
                   on:touchend={_cancelChipLongPress}
                   on:touchcancel={_cancelChipLongPress}>
             {src.label}
-            {#if usdaTiersFiltered}<span class="tier-active-dot" title="USDA tier filter active"></span>{/if}
+            {#if usdaTiersFiltered}<span class="tier-active-dot" title={$_('ui_copy.routes_foods.usda_tier_filter_active')}></span>{/if}
           </button>
           <button class="source-chip-caret"
                   class:active={activeChips.usda}
                   class:open={usdaDropdownOpen}
                   bind:this={usdaCaretEl}
                   on:click={openUsdaDropdown}
-                  aria-label="Filter USDA results by data type"
+                  aria-label={$_('ui_copy.routes_foods.filter_usda_results_by_data_type')}
                   aria-expanded={usdaDropdownOpen}>
             <span class="material-symbols-rounded">expand_more</span>
           </button>
@@ -1963,25 +1968,25 @@
   <!-- Manage-mode action icons — fixed at top-right, matches Diary UX -->
   {#if manageMode}
     <div use:portal class="foods-topbar-actions">
-      <button class="btn-icon" on:click={exitManageMode} aria-label="Cancel selection" title="Cancel">
+      <button class="btn-icon" on:click={exitManageMode} aria-label={$_('ui_copy.routes_foods.cancel_selection')} title={$_('common.cancel')}>
         <span class="material-symbols-rounded">close</span>
       </button>
       <button class="btn-icon"
         disabled={_visibleManageableIds.length === 0 || _allVisibleSelected || bulkDeleting}
         on:click={selectAllVisible}
-        aria-label="Select all visible" title="Select all">
+        aria-label={$_('ui_copy.routes_foods.select_all_visible')} title={$_('ui_copy.routes_foods.select_all')}>
         <span class="material-symbols-rounded">select_all</span>
       </button>
       <button class="btn-icon"
         disabled={manageSelected.size === 0 || bulkDeleting}
         on:click={selectNoneVisible}
-        aria-label="Select none" title="Select none">
+        aria-label={$_('ui_copy.routes_foods.select_none')} title={$_('ui_copy.routes_foods.select_none')}>
         <span class="material-symbols-rounded">deselect</span>
       </button>
       <button class="btn-icon" style="color:var(--danger)"
         disabled={manageSelected.size === 0 || bulkDeleting}
         on:click={() => (showBulkDeleteDialog = true)}
-        aria-label="Delete selected" title="Delete">
+        aria-label={$_('ui_copy.routes_foods.delete_selected')} title={$_('common.delete')}>
         <span class="material-symbols-rounded" class:spin={bulkDeleting}>{bulkDeleting ? 'refresh' : 'delete'}</span>
       </button>
     </div>
@@ -2002,7 +2007,7 @@
         {/if}
       </button>
     {:else if manageMode}
-      <h1 class="select-mode-title">{manageSelected.size} selected</h1>
+      <h1 class="select-mode-title">{manageSelected.size} {$_('ui_copy.routes_foods.selected')}</h1>
     {:else}
       <h1>{$_('routes.foods.title')}</h1>
       <button class="btn-icon accent" on:click={() => {
@@ -2018,7 +2023,7 @@
   <!-- Tabs + Search (sticky below header) -->
   <div class="foods-sticky-bar">
   <div class="foods-tabs">
-    <Tabs tabs={TABS} bind:active={activeTab} on:change={onTabChange} />
+    <Tabs tabs={localizedTabs} bind:active={activeTab} on:change={onTabChange} />
   </div>
 
   <div class="foods-search">
@@ -2071,13 +2076,13 @@
              more than one source to pick from. Meals/Recipes with
              just Local (no shared users) hide the section entirely
              — no dead heading with a single chip beneath. -->
-        <p class="foods-filter-heading">Sources</p>
+        <p class="foods-filter-heading">{$_('ui_copy.routes_foods.sources')}</p>
         <div class="foods-rail-chips foods-rail-sources">
           {@render sourceChips()}
         </div>
       {/if}
       {#if activeTab === 0 && searchSource === 'local' && $foodsShowCategories && $foodCategories && $foodCategories.length > 0}
-        <p class="foods-filter-heading">Categories</p>
+        <p class="foods-filter-heading">{$_('settings.categories.section')}</p>
         <div class="foods-rail-chips foods-rail-cats">
           {@render catChips()}
         </div>
@@ -2085,7 +2090,7 @@
       {#if availableSources.length <= 1 && !(activeTab === 0 && searchSource === 'local' && $foodsShowCategories && $foodCategories && $foodCategories.length > 0)}
         <!-- Rail would be empty otherwise — leave a low-key hint so
              the column doesn't render as a mysteriously-empty box. -->
-        <p class="foods-filter-empty">No filters available for this tab.</p>
+        <p class="foods-filter-empty">{$_('ui_copy.routes_foods.no_filters_available_for_this_tab')}</p>
       {/if}
     </aside>
     {/if}
@@ -2097,7 +2102,7 @@
     <button class="meal-section-header" type="button"
       on:click={() => foodsYesterdayCollapsed.set(!$foodsYesterdayCollapsed)}
       aria-expanded={!$foodsYesterdayCollapsed}>
-      <span class="meal-section-label">Yesterday's Meals</span>
+      <span class="meal-section-label">{$_('ui_copy.routes_foods.yesterday_s_meals')}</span>
       <span class="material-symbols-rounded meal-section-chevron"
         class:meal-section-chevron-collapsed={$foodsYesterdayCollapsed}>expand_more</span>
     </button>
@@ -2113,15 +2118,15 @@
             </div>
             <div class="food-info">
               <span class="food-name">{group.mealName}</span>
-              <span class="food-kcal text-sm">{group.items.length} items · {_grpEnergy.value.toLocaleString()} {_grpEnergy.unit}</span>
+              <span class="food-kcal text-sm">{group.items.length} {$_('ui_copy.routes_foods.items')} {numbers.format(_grpEnergy.value)} {_grpEnergy.unit}</span>
             </div>
           </button>
           <button class="btn-icon" on:click|stopPropagation={() => yesterdayInfoGroup = group}
-            aria-label="Show items in {group.mealName}" title="Show items">
+            aria-label="Show items in {group.mealName}" title={$_('ui_copy.routes_foods.show_items')}>
             <span class="material-symbols-rounded">info</span>
           </button>
           <button class="btn-icon accent" on:click|stopPropagation={() => addYesterdayMeal(group)}
-            aria-label="Add {group.mealName} to today" title="Add to today">
+            aria-label="Add {group.mealName} to today" title={$_('ui_copy.routes_foods.add_to_today')}>
             <span class="material-symbols-rounded">add_circle</span>
           </button>
         </div>
@@ -2223,7 +2228,7 @@
                     {#if item.brand}<span class="food-brand text-3 text-sm">{item.brand}</span>{/if}
                     {#if _foodEnergy}
                       <span class="food-kcal text-sm">
-                        {#if source === 'off' && _offNoValues(item)}{$_('foods.off_no_values_listed')}{:else}{_foodEnergy.value.toLocaleString()} {_foodEnergy.unit}{/if}
+                        {#if source === 'off' && _offNoValues(item)}{$_('foods.off_no_values_listed')}{:else}{numbers.format(_foodEnergy.value)} {_foodEnergy.unit}{/if}
                         <!-- OFF completeness dot -->
                         {#if source === 'off' && typeof item.completeness === 'number'}
                           <span class="off-quality-dot"
@@ -2269,18 +2274,18 @@
           {@const _localCount = (_ownList || []).filter(f => search.trim() ? _fuzzyMatch(f, search) : false).length}
           {@const _sharedCount = _tabHasShared ? (_groupList || []).filter(f => search.trim() ? _fuzzyMatch(f, search) : false).length : 0}
           <div class="all-source-counts">
-            <span class="asc-chip"><span class="asc-dot asc-local"></span>Local · {_localCount}</span>
+            <span class="asc-chip"><span class="asc-dot asc-local"></span>{$_('ui_copy.routes_foods.local')} {_localCount}</span>
             {#if _tabHasShared}
-              <span class="asc-chip"><span class="asc-dot asc-shared"></span>Shared · {_sharedCount}</span>
+              <span class="asc-chip"><span class="asc-dot asc-shared"></span>{$_('ui_copy.routes_foods.shared')} {_sharedCount}</span>
             {/if}
             {#if _mealieEnabled && activeTab === 0}
-              <span class="asc-chip"><span class="asc-dot asc-mealie"></span>Mealie · {#if _sourcesOffline}{$_('foods.offline.source')}{:else}{mealieResults.length}{#if _allMealieTotal > mealieResults.length} of {_allMealieTotal.toLocaleString()}{/if}{/if}</span>
+              <span class="asc-chip"><span class="asc-dot asc-mealie"></span>{$_('ui_copy.routes_foods.mealie')} {#if _sourcesOffline}{$_('foods.offline.source')}{:else}{mealieResults.length}{#if _allMealieTotal > mealieResults.length} of {_allMealieTotal.toLocaleString()}{/if}{/if}</span>
             {/if}
             {#if _cooktraceEnabled && activeTab === 2}
-              <span class="asc-chip"><span class="asc-dot asc-cooktrace"></span>CookTrace · {#if _sourcesOffline}{$_('foods.offline.source')}{:else}{cooktraceResults.length}{#if _allCooktraceTotal > cooktraceResults.length} of {_allCooktraceTotal.toLocaleString()}{/if}{/if}</span>
+              <span class="asc-chip"><span class="asc-dot asc-cooktrace"></span>{$_('ui_copy.routes_foods.cooktrace')} {#if _sourcesOffline}{$_('foods.offline.source')}{:else}{cooktraceResults.length}{#if _allCooktraceTotal > cooktraceResults.length} of {_allCooktraceTotal.toLocaleString()}{/if}{/if}</span>
             {/if}
             {#if _cooktraceEnabled && activeTab === 0}
-              <span class="asc-chip"><span class="asc-dot asc-cooktrace"></span>CookTrace · {#if _sourcesOffline}{$_('foods.offline.source')}{:else}{ctPantryResults.length}{#if _allCtPantryTotal > ctPantryResults.length} of {_allCtPantryTotal.toLocaleString()}{/if}{/if}</span>
+              <span class="asc-chip"><span class="asc-dot asc-cooktrace"></span>{$_('ui_copy.routes_foods.cooktrace')} {#if _sourcesOffline}{$_('foods.offline.source')}{:else}{ctPantryResults.length}{#if _allCtPantryTotal > ctPantryResults.length} of {_allCtPantryTotal.toLocaleString()}{/if}{/if}</span>
             {/if}
             {#if $offEnabled}
               <span class="asc-chip"><span class="asc-dot asc-off"></span>OFF · {#if _sourcesOffline}{$_('foods.offline.source')}{:else}{offResults.length}{#if _allOffTotal > offResults.length} of {_allOffTotal.toLocaleString()}{/if}{/if}</span>
@@ -2321,18 +2326,18 @@
           <span class="material-symbols-rounded empty-icon">
             {activeTab === 0 ? 'restaurant' : activeTab === 1 ? 'dinner_dining' : 'book'}
           </span>
-          <p>No {TABS[activeTab].label.toLowerCase()} yet</p>
+          <p>{$_(TABS[activeTab].emptyKey)}</p>
           <button class="btn btn-primary" on:click={() => {
             if (activeTab === 0) openEditor(null);
             else openMealEditor(null, activeTab === 2);
           }}>
-            Add {TABS[activeTab].label.slice(0,-1)}
+            {$_(TABS[activeTab].addKey)}
           </button>
         </div>
       {:else if filteredList.length === 0 && search}
         <div class="empty-state">
           <span class="material-symbols-rounded empty-icon">search_off</span>
-          <p>No matches for "{search}"</p>
+          <p>{$_('catalog.no_matches', { values: { query: search } })}</p>
           {#if _sourcesOffline}
             <p class="empty-state-hint">{$_('foods.offline.search_hint')}</p>
           {:else if activeTab === 0}
@@ -2352,13 +2357,13 @@
                 class:food-pane-active={food.id != null && _paneFood?.id === food.id}
                 in:fade={{ duration: 160 }}>
               {#if pickMode}
-                <button class="food-select-btn" on:click={() => toggleSelect(food)} aria-label="Select">
+                <button class="food-select-btn" on:click={() => toggleSelect(food)} aria-label={$_('ui_copy.routes_foods.select')}>
                   <span class="food-check material-symbols-rounded" class:food-check-on={_sel}>
                     {_sel ? 'check_circle' : 'radio_button_unchecked'}
                   </span>
                 </button>
               {:else if manageMode}
-                <button class="food-select-btn" on:click={() => toggleManageSelect(food)} aria-label="Select">
+                <button class="food-select-btn" on:click={() => toggleManageSelect(food)} aria-label={$_('ui_copy.routes_foods.select')}>
                   <span class="food-check material-symbols-rounded" class:food-check-on={_mSel}>
                     {_mSel ? 'check_circle' : 'radio_button_unchecked'}
                   </span>
@@ -2384,12 +2389,12 @@
                   </span>
                   {#if activeTab === 0}
                     {#if food.brand}<span class="food-brand text-3 text-sm">{food.brand}</span>{/if}
-                    <span class="food-kcal text-sm">{amountAndUnit(food.portion || 100, food.unit)}{#if food.nutrition_basis && ($showUnitMetadata || $warnUnitMismatch)} · <span class="food-basis text-3">per 100 {food.nutrition_basis}</span>{/if}{#if food._shared_by} · <span style="color:var(--accent)">by {food._shared_by}</span>{/if}</span>
+                    <span class="food-kcal text-sm">{amountAndUnit(numbers.format(food.portion || 100), food.unit)}{#if food.nutrition_basis && ($showUnitMetadata || $warnUnitMismatch)} · <span class="food-basis text-3">{$_('ui_copy.routes_foods.per')} {food.nutrition_basis}</span>{/if}{#if food._shared_by} · <span style="color:var(--accent)">by {food._shared_by}</span>{/if}</span>
                   {:else}
                     {@const _kcal = Math.round(Nutrition.sum((food.items||[]).map(i => Nutrition.calculate(i))).calories || food.nutrition?.calories || 0)}
                     {@const _mealEnergy = Nutrition.displayEnergy(_kcal, $energyUnit)}
                     <span class="food-brand text-3 text-sm">{mealServing(food.items)}{#if food._shared_by} · <span style="color:var(--accent)">by {food._shared_by}</span>{/if}</span>
-                    <span class="food-kcal text-sm">{_mealEnergy.value.toLocaleString()} {_mealEnergy.unit}</span>
+                    <span class="food-kcal text-sm">{numbers.format(_mealEnergy.value)} {_mealEnergy.unit}</span>
                   {/if}
                 </div>
                 {#if activeTab !== 1 && activeTab !== 2}
@@ -2398,7 +2403,7 @@
               </button>
               {#if (activeTab === 1 || activeTab === 2) && (food.items || []).length > 0 && !manageMode}
                 <button class="btn-icon meal-info-btn" on:click|stopPropagation={() => openMealInfo(food)}
-                  aria-label="Show items in {food.name}" title="Show items">
+                  aria-label="Show items in {food.name}" title={$_('ui_copy.routes_foods.show_items')}>
                   <span class="material-symbols-rounded">info</span>
                 </button>
               {/if}
@@ -2433,9 +2438,7 @@
           <div class="empty-state">
             <span class="material-symbols-rounded empty-icon">filter_alt_off</span>
             <p>
-              {apiResults.length.toLocaleString()} result{apiResults.length === 1 ? '' : 's'} hidden by the
-              {searchSource === 'off' ? 'OFF' : 'USDA'} tier filter.
-              Widen your selection in the dropdown next to the source chip.
+              {$_('foods.hidden_by_source_filter', { values: { count: apiResults.length, source: searchSource === 'off' ? 'OFF' : 'USDA' } })}
             </p>
           </div>
         {/if}
@@ -2457,7 +2460,7 @@
               {@const _foodEnergy = Nutrition.displayEnergy(food.nutrition?.calories || food.calories || 0, $energyUnit)}
               <li class="food-item card" class:food-selected={_sel}>
                 {#if pickMode}
-                  <button class="food-select-btn" on:click={() => toggleSelect(food)} aria-label="Select">
+                  <button class="food-select-btn" on:click={() => toggleSelect(food)} aria-label={$_('ui_copy.routes_foods.select')}>
                     <span class="food-check material-symbols-rounded" class:food-check-on={_sel}>
                       {_sel ? 'check_circle' : 'radio_button_unchecked'}
                     </span>
@@ -2494,7 +2497,7 @@
                     </span>
                     {#if food.brand}<span class="food-brand text-3 text-sm">{food.brand}</span>{/if}
                     <span class="food-kcal text-sm">
-                      {#if searchSource === 'off' && _offNoValues(food)}{$_('foods.off_no_values_listed')}{:else}{_foodEnergy.value.toLocaleString()} {_foodEnergy.unit}{/if}
+                      {#if searchSource === 'off' && _offNoValues(food)}{$_('foods.off_no_values_listed')}{:else}{numbers.format(_foodEnergy.value)} {_foodEnergy.unit}{/if}
                       {#if searchSource === 'off' && typeof food.completeness === 'number'}
                         <!-- OFF data-completeness dot. Green when the entry has most
                              nutriment fields filled in, yellow when partial, grey when
@@ -2594,7 +2597,7 @@
                   <div class="food-info">
                     <span class="food-name">{recipe.name}</span>
                     {#if recipe.servings}
-                      <span class="food-brand text-3 text-sm">{recipe.servings} serving{recipe.servings === 1 ? '' : 's'}</span>
+                      <span class="food-brand text-3 text-sm">{recipe.servings} {$_('ui_copy.routes_foods.serving')}{recipe.servings === 1 ? '' : 's'}</span>
                     {/if}
                   </div>
                 </button>
@@ -2627,7 +2630,7 @@
                     {/if}
                   </div>
                   <span class="food-kcal text-sm">
-                    {_ctEnergy.value.toLocaleString()} {_ctEnergy.unit}
+                    {numbers.format(_ctEnergy.value)} {_ctEnergy.unit}
                   </span>
                 </button>
               </li>
@@ -2683,7 +2686,7 @@
             <input class="input" type="text" inputmode="decimal" use:decimalInput bind:value={item.portion} data-field="portion" style="font-size:16px;width:100%" />
           </div>
           <div style="width:100px">
-            <label class="form-label" style="font-size:11px;color:var(--text-3);display:block;margin-bottom:5px">Unit</label>
+            <label class="form-label" style="font-size:11px;color:var(--text-3);display:block;margin-bottom:5px">{$_('food_editor.field_unit')}</label>
             <UnitPicker bind:value={item.unit} />
           </div>
           <div style="width:72px">
@@ -2698,7 +2701,7 @@
       {#if multiAdding}
         <span class="material-symbols-rounded spin" style="font-size:18px">refresh</span>
       {:else}
-        Add {multiPortionItems.length} Item{multiPortionItems.length > 1 ? 's' : ''} to Diary
+        {$_('regional_display.add_diary_items', { values: { count: multiPortionItems.length } })}
       {/if}
     </button>
   </div>
@@ -2727,7 +2730,7 @@
          that implies it). -->
     {#if promptFood?.nutrition_basis && ($showUnitMetadata || $warnUnitMismatch)}
       <div class="qty-basis-label">
-        Nutrition per 100 {promptFood.nutrition_basis}
+        {$_('ui_copy.routes_foods.nutrition_per')} {promptFood.nutrition_basis}
       </div>
     {/if}
     {#if promptFood && (promptFood.notes || '').trim()}
@@ -2759,7 +2762,7 @@
           style="font-size:16px;width:100%" />
       </div>
       <div style="width:100px">
-        <label class="form-label" style="font-size:11px;color:var(--text-3);display:block;margin-bottom:6px">Unit</label>
+        <label class="form-label" style="font-size:11px;color:var(--text-3);display:block;margin-bottom:6px">{$_('food_editor.field_unit')}</label>
         <UnitPicker bind:value={promptUnit} />
       </div>
     </div>
@@ -2773,7 +2776,7 @@
       <div class="qty-mismatch-warn">
         <span class="material-symbols-rounded">warning</span>
         <span>
-          Nutrition is per 100 {promptFood.nutrition_basis}. Converting from {_unitSystem(promptUnit) === 'g' ? 'grams' : 'milliliters'} uses 1 ml ≈ 1 g, rough for oils, honey, etc. Add a <strong>Density (g/ml)</strong> value to the food for accurate conversion.
+          {$_('ui_copy.routes_foods.nutrition_is_per')} {promptFood.nutrition_basis}. Converting from {_unitSystem(promptUnit) === 'g' ? 'grams' : 'milliliters'} {$_('ui_copy.routes_foods.uses_ml_g_rough_for_oils_honey')} <strong>{$_('ui_copy.routes_foods.density_g_ml')}</strong> {$_('ui_copy.routes_foods.value_to_the_food_for_accurate_conversion')}
         </span>
       </div>
     {/if}
@@ -2785,27 +2788,27 @@
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface-2);border-radius:var(--radius-md)">
       <span style="font-size:13px;color:var(--text-3)">{$_('foods_deep.total_amount')}</span>
-      <span style="font-size:14px;font-weight:500">{Math.round((parseDecimal(promptPortion) || 100) * (parseDecimal(promptServings) || 1) * 10) / 10}{promptUnit || 'g'}</span>
+      <span style="font-size:14px;font-weight:500">{amountAndUnit(numbers.format(Math.round((parseDecimal(promptPortion) || 100) * (parseDecimal(promptServings) || 1) * 10) / 10), promptUnit)}</span>
     </div>
     <!-- Live nutrition preview (#30) — recomputes with portion/unit/servings changes.
          Color scheme mirrors the Nutrition Summary sheet + diary totals so the
          four macros read with the same visual language app-wide. -->
     <div class="qty-macros">
       <div class="qty-macro-pill" style="background:var(--macro-calories-dim)">
-        <span class="qty-macro-val" style="color:var(--macro-calories)">{_qtyEnergy.value.toLocaleString()}</span>
+        <span class="qty-macro-val" style="color:var(--macro-calories)">{numbers.format(_qtyEnergy.value)}</span>
         <span class="qty-macro-label">{_qtyEnergy.unit}</span>
       </div>
       <div class="qty-macro-pill" style="background:var(--macro-protein-dim)">
-        <span class="qty-macro-val" style="color:var(--macro-protein)">{Math.round((qtyCalc.proteins || 0) * 10) / 10}g</span>
-        <span class="qty-macro-label">protein</span>
+        <span class="qty-macro-val" style="color:var(--macro-protein)">{amountAndUnit(numbers.format(Math.round((qtyCalc.proteins || 0) * 10) / 10), "g")}</span>
+        <span class="qty-macro-label">{$_('ui_copy.routes_foods.protein')}</span>
       </div>
       <div class="qty-macro-pill" style="background:var(--macro-carbs-dim)">
-        <span class="qty-macro-val" style="color:var(--macro-carbs)">{Math.round((qtyCalc.carbohydrates || 0) * 10) / 10}g</span>
-        <span class="qty-macro-label">carbs</span>
+        <span class="qty-macro-val" style="color:var(--macro-carbs)">{amountAndUnit(numbers.format(Math.round((qtyCalc.carbohydrates || 0) * 10) / 10), "g")}</span>
+        <span class="qty-macro-label">{$_('ui_copy.routes_foods.carbs')}</span>
       </div>
       <div class="qty-macro-pill" style="background:var(--macro-fat-dim)">
-        <span class="qty-macro-val" style="color:var(--macro-fat)">{Math.round((qtyCalc.fat || 0) * 10) / 10}g</span>
-        <span class="qty-macro-label">fat</span>
+        <span class="qty-macro-val" style="color:var(--macro-fat)">{amountAndUnit(numbers.format(Math.round((qtyCalc.fat || 0) * 10) / 10), "g")}</span>
+        <span class="qty-macro-label">{$_('ui_copy.routes_foods.fat')}</span>
       </div>
     </div>
     <button class="btn btn-primary w-full" on:click={confirmQtyPrompt} disabled={_addingToDiary}>{$_('foods.add_to_diary')}</button>
@@ -2840,17 +2843,17 @@
             </span>
           </div>
           <span class="text-2 text-sm" style="font-variant-numeric:tabular-nums;margin-left:8px;flex-shrink:0">
-            {_itEnergy.value.toLocaleString()} {_itEnergy.unit}
+            {numbers.format(_itEnergy.value)} {_itEnergy.unit}
           </span>
         </div>
       {/each}
       <div style="display:flex;justify-content:space-between;padding:12px;font-weight:600">
         <span>{$_('foods_deep.total')}</span>
-        <span>{_yTotEnergy.value.toLocaleString()} {_yTotEnergy.unit}</span>
+        <span>{numbers.format(_yTotEnergy.value)} {_yTotEnergy.unit}</span>
       </div>
       <button class="btn btn-primary w-full" style="margin-top:8px"
         on:click={() => { const g = yesterdayInfoGroup; yesterdayInfoGroup = null; addYesterdayMeal(g); }}>
-        Add this meal
+        {$_('ui_copy.routes_foods.add_this_meal')}
       </button>
     </div>
   {/if}
@@ -2884,18 +2887,18 @@
             </span>
           </div>
           <span class="text-2 text-sm" style="font-variant-numeric:tabular-nums;margin-left:8px;flex-shrink:0">
-            {_itEnergy.value.toLocaleString()} {_itEnergy.unit}
+            {numbers.format(_itEnergy.value)} {_itEnergy.unit}
           </span>
         </div>
       {/each}
       <div style="display:flex;justify-content:space-between;padding:12px;font-weight:600">
         <span>{$_('foods_deep.total')}</span>
-        <span>{_mTotEnergy.value.toLocaleString()} {_mTotEnergy.unit}</span>
+        <span>{numbers.format(_mTotEnergy.value)} {_mTotEnergy.unit}</span>
       </div>
       {#if pickMode}
         <button class="btn btn-primary w-full" style="margin-top:8px"
           on:click={() => { const f = mealInfoGroup.food; mealInfoGroup = null; pickFood(f); }}>
-          Add this {mealInfoGroup.isRecipe ? 'recipe' : 'meal'}
+          {$_('ui_copy.routes_foods.add_this')} {mealInfoGroup.isRecipe ? 'recipe' : 'meal'}
         </button>
       {/if}
     </div>
@@ -2940,7 +2943,7 @@
 
 <Dialog
   bind:open={showDeleteDialog}
-  title="Delete item?"
+  title={$_('ui_copy.routes_foods.delete_item')}
   message="This will permanently delete this item."
   confirmText="Delete"
   dangerous

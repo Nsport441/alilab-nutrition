@@ -15,12 +15,25 @@
  */
 
 import { writable, get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 import { NtApi } from '../lib/api.js';
 import { showSuccess, showError } from './toast.js';
 
 export const activeFast = writable(null);
 export const fastHistory = writable([]);
 export const elapsedMs = writable(0);
+
+const FASTING_ERRORS = new Map([
+  ['A fast is already in progress. End it before starting a new one.', 'fasting.already_active'],
+  ['Fast is already ended', 'fasting.already_ended'],
+  ['Fast not found', 'fasting.not_found'],
+]);
+
+function showFastingError(error, fallback) {
+  const key = FASTING_ERRORS.get(error?.message);
+  if (!key) console.warn('[fasting]', error?.message);
+  showError(get(_)(key || fallback));
+}
 
 let _tickInterval = null;
 function _startTicking() {
@@ -73,10 +86,10 @@ export async function startFast(goal_hours) {
     const r = await NtApi.post('/api/fasts/start', { goal_hours });
     activeFast.set(r);
     _startTicking();
-    showSuccess(`Fasting started · goal ${goal_hours || 16}h`);
+    showSuccess(get(_)('fasting.start_success', { values: { hours: r.goal_hours || 16 } }));
     return r;
   } catch (e) {
-    showError(e?.message || 'Could not start fast');
+    showFastingError(e, 'fasting.start_failed');
     return null;
   }
 }
@@ -91,11 +104,11 @@ export async function endFast() {
     _stopTicking();
     // Prepend the now-completed fast to history
     fastHistory.update(list => [r, ...list]);
-    const hours = ((new Date(r.end_at).getTime() - new Date(r.start_at).getTime()) / 3600000).toFixed(1);
-    showSuccess(`Fast ended · ${hours}h logged`);
+    const hours = (new Date(r.end_at) - new Date(r.start_at)) / 3600000;
+    showSuccess(get(_)('fasting.end_success', { values: { hours: Math.round(hours * 10) / 10 } }));
     return r;
   } catch (e) {
-    showError(e?.message || 'Could not end fast');
+    showFastingError(e, 'fasting.end_failed');
     return null;
   }
 }
@@ -105,9 +118,9 @@ export async function deleteFast(id) {
   try {
     await NtApi.del(`/api/fasts/${id}`);
     fastHistory.update(list => list.filter(f => f.id !== id));
-    showSuccess('Fast removed');
+    showSuccess(get(_)('fasting.removed'));
   } catch (e) {
-    showError(e?.message || 'Could not remove fast');
+    showFastingError(e, 'fasting.remove_failed');
   }
 }
 

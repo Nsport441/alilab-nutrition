@@ -6,9 +6,11 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Build;
+import android.text.BidiFormatter;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -23,6 +25,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.util.Calendar;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -42,6 +45,8 @@ public class ReminderWorker extends Worker {
     private static final String TAG = "ReminderWorker";
     private static final String DB_FILENAME = "nutritrace_localSQLite.db";
     private static final String CHANNEL_ID = "nutritrace_reminders";
+
+    private Context reminderContext;
 
     public ReminderWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -75,6 +80,13 @@ public class ReminderWorker extends Worker {
     }
 
     private void runChecks(SQLiteDatabase db) {
+        Context context = getApplicationContext();
+        Configuration config = new Configuration(context.getResources().getConfiguration());
+        String language = getStringSetting(db, "language", config.getLocales().get(0).getLanguage());
+        Locale locale = Locale.forLanguageTag(language.replace('_', '-'));
+        config.setLocale("fa".equals(locale.getLanguage()) ? locale : Locale.ENGLISH);
+        reminderContext = context.createConfigurationContext(config);
+
         Calendar now = Calendar.getInstance();
         int currentMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         String today = String.format(java.util.Locale.US, "%04d-%02d-%02d",
@@ -126,12 +138,26 @@ public class ReminderWorker extends Worker {
                 }
                 // Use the user's meal name if available at this index, else generic
                 String mealName = (names != null && i < names.length()) ? names.getString(i) : "meal";
-                postNotification(2000 + i, "🍽️ Meal Reminder",
-                    "Time to log your " + mealName + "!");
+                postNotification(2000 + i, reminderContext.getString(R.string.reminder_meal_title),
+                    reminderContext.getString(R.string.reminder_meal_body, mealLabel(mealName)));
             } catch (Exception e) {
                 Log.w(TAG, "meal " + i + " check failed: " + e.getMessage());
             }
         }
+    }
+
+    private String mealLabel(String name) {
+        int label;
+        switch (name) {
+            case "Breakfast": label = R.string.reminder_breakfast; break;
+            case "Lunch": label = R.string.reminder_lunch; break;
+            case "Dinner": label = R.string.reminder_dinner; break;
+            case "Snacks": label = R.string.reminder_snacks; break;
+            case "meal": label = R.string.reminder_meal; break;
+            default: label = 0;
+        }
+        Locale locale = reminderContext.getResources().getConfiguration().getLocales().get(0);
+        return BidiFormatter.getInstance(locale).unicodeWrap(label == 0 ? name : reminderContext.getString(label));
     }
 
     private Set<Integer> getLoggedMealSlots(SQLiteDatabase db, String today) {
@@ -182,8 +208,8 @@ public class ReminderWorker extends Worker {
 
         // Use intervalIdx as the notification ID so each interval slot fires only once
         int intervalIdx = minSinceStart / interval;
-        postNotification(3000 + intervalIdx, "💧 Hydration Reminder",
-            "Time to drink some water! Stay hydrated.");
+        postNotification(3000 + intervalIdx, reminderContext.getString(R.string.reminder_water_title),
+            reminderContext.getString(R.string.reminder_water_body));
     }
 
     private long getWaterTotal(SQLiteDatabase db, String today) {
@@ -253,7 +279,8 @@ public class ReminderWorker extends Worker {
 
             Log.i(TAG, "firing weigh-in for " + today + " — no weight found");
             prefs.edit().putString("weighin_fired", today).apply();
-            postNotification(4000, "⚖️ Weigh-in Reminder", "Time to step on the scale!");
+            postNotification(4000, reminderContext.getString(R.string.reminder_weight_title),
+                reminderContext.getString(R.string.reminder_weight_body));
         } catch (Exception e) {
             Log.w(TAG, "weigh-in check failed: " + e.getMessage());
         }
@@ -353,16 +380,16 @@ public class ReminderWorker extends Worker {
             double goalHours = Math.round(sleepGoal / 60.0 * 10) / 10.0;
 
             // Build message — smart variant reads yesterday's sleep
-            String msg = "Aim for " + goalHours + "h tonight — time to wind down.";
+            String msg = reminderContext.getString(R.string.reminder_sleep_body, goalHours);
             if (smart) {
                 String yesterday = yesterdayDateStr(today);
                 long lastSleep = getSleepDuration(db, yesterday);
                 if (lastSleep > 0) {
                     double lastH = Math.round(lastSleep / 60.0 * 10) / 10.0;
                     if (lastSleep < sleepGoal - 60) {
-                        msg = "You slept " + lastH + "h last night — prioritize an earlier bedtime tonight.";
+                        msg = reminderContext.getString(R.string.reminder_sleep_less, lastH);
                     } else if (lastSleep >= sleepGoal) {
-                        msg = "Great " + lastH + "h last night — keep it up with another " + goalHours + "h tonight.";
+                        msg = reminderContext.getString(R.string.reminder_sleep_met, lastH, goalHours);
                     }
                 }
             }
@@ -376,15 +403,15 @@ public class ReminderWorker extends Worker {
             if (currentMin >= bedtimeMin && currentMin < bedtimeMin + 15) {
                 boolean completionEnabled = getBoolSetting(db, "diaryShowCompletion");
                 boolean offerClose = completionEnabled && !isTodayCompleted(db, today);
-                postBedtimeNotification(5000, "🌙 Bedtime Reminder", msg, offerClose);
+                postBedtimeNotification(5000, reminderContext.getString(R.string.reminder_sleep_title), msg, offerClose);
             }
 
             // Wind-down pre-reminder
             if (windDownEnabled) {
                 int windDownTarget = bedtimeMin - windDownMin;
                 if (windDownTarget >= 0 && currentMin >= windDownTarget && currentMin < windDownTarget + 15) {
-                    postNotification(5001, "🌙 Wind Down",
-                        "Bedtime in " + windDownMin + " min — start winding down. " + msg);
+                    postNotification(5001, reminderContext.getString(R.string.reminder_wind_down_title),
+                        reminderContext.getString(R.string.reminder_wind_down_body, windDownMin, msg));
                 }
             }
         } catch (Exception e) {
@@ -499,7 +526,7 @@ public class ReminderWorker extends Worker {
             closeIntent.putExtra(DiaryCompletionReceiver.EXTRA_NOTIFICATION_ID, id);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
             PendingIntent closePi = PendingIntent.getBroadcast(ctx, id + 100000, closeIntent, flags);
-            builder.addAction(android.R.drawable.checkbox_on_background, "Close today", closePi);
+            builder.addAction(android.R.drawable.checkbox_on_background, reminderContext.getString(R.string.reminder_close_today), closePi);
         }
         try {
             NotificationManagerCompat.from(ctx).notify(id, builder.build());
@@ -548,13 +575,18 @@ public class ReminderWorker extends Worker {
     private void ensureChannel(Context ctx) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
-            if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
-                NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, "NutriTrace Reminders",
-                    NotificationManager.IMPORTANCE_DEFAULT);
-                channel.setDescription("Meal, water, and weigh-in reminders");
-                nm.createNotificationChannel(channel);
+            if (nm == null) return;
+            String name = reminderContext.getString(R.string.reminder_channel);
+            String description = reminderContext.getString(R.string.reminder_channel_description);
+            NotificationChannel channel = nm.getNotificationChannel(CHANNEL_ID);
+            if (channel == null) {
+                channel = new NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_DEFAULT);
+            } else if (name.contentEquals(channel.getName()) && description.equals(channel.getDescription())) {
+                return;
             }
+            channel.setName(name);
+            channel.setDescription(description);
+            nm.createNotificationChannel(channel);
         }
     }
 }

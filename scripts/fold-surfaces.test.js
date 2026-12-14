@@ -9,8 +9,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const css = readFileSync(new URL('../src/styles/fold.css', import.meta.url), 'utf8');
 
@@ -30,13 +31,16 @@ test('the rules name classes this app actually has', () => {
   // A rule written against another Trace app's class names would be silently
   // dead here, which is the one failure a stylesheet never reports.
   const used = [...css.matchAll(/html\.fold-(?:book|tabletop) ([^{]+)\{/g)]
-    .flatMap(m => m[1].split(',').map(x => x.trim()))
+    .flatMap(m => m[1].split(',').map(x => x.trim().replace(/^html\.fold-(?:book|tabletop)\s+/, '')))
     .flatMap(sel => sel.match(/\.[a-z-]+/g) || []);
-  const src = ['src/components', 'src/routes', 'src/styles']
-    .map(d => new URL(`../${d}/`, import.meta.url).pathname);
+  const sources = ['src/components', 'src/routes', 'src/styles'].flatMap(dir => {
+    const root = fileURLToPath(new URL(`../${dir}/`, import.meta.url));
+    return readdirSync(root, { recursive: true })
+      .filter(file => /\.(svelte|css|js)$/.test(file) && file !== 'fold.css')
+      .map(file => readFileSync(join(root, file), 'utf8'));
+  });
   for (const sel of new Set(used)) {
-    const hits = execSync(`grep -rl "${sel.slice(1)}" ${src.join(' ')} || true`, { encoding: 'utf8' }).trim();
-    assert.ok(hits, `${sel} is not used anywhere in this app`);
+    assert.ok(sources.some(source => source.includes(sel.slice(1))), `${sel} is not used anywhere in this app`);
   }
 });
 

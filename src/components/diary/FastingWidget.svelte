@@ -16,24 +16,18 @@
 <script>
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
   import { activeFast, fastHistory, elapsedMs, loadFasting, startFast, endFast, checkScheduleAndStart } from '../../stores/fasting.js';
-  import { onDestroy } from 'svelte';
-  import { fastingDefaultHours, fastingNotifyOnGoal, fastingCustomPresets, dateFormat } from '../../stores/settings.js';
+  import { fastingDefaultHours, fastingNotifyOnGoal, fastingCustomPresets, dateFormat, timeFormat } from '../../stores/settings.js';
   import { NtApi } from '../../lib/api.js';
+  import { localDateStr } from '../../lib/db.js';
+  import { formatRelativeClock } from '../../lib/regional-format.js';
+  import { FASTING_PRESETS, fastingPresetLabel, parseFastingGoal, fastingDuration, fastingAgo } from '../../lib/fasting-format.js';
   import { showSuccess, showError } from '../../stores/toast.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
   import DateInput from '../ui/DateInput.svelte';
-  import { decimalInput, parseDecimal } from '../../lib/decimal-input.js';
+  import { decimalInput } from '../../lib/decimal-input.js';
   import TimePicker from '../ui/TimePicker.svelte';
-
-  const BUILTIN_PRESETS = [
-    { label: '14:10', hours: 14 },
-    { label: '16:8',  hours: 16 },
-    { label: '18:6',  hours: 18 },
-    { label: '20:4',  hours: 20 },
-    { label: 'OMAD',  hours: 23 },
-  ];
 
   let _selectedHours = 16;
   let _showCustom = false;
@@ -43,18 +37,21 @@
   let _editingStart = false;
   let _editStartDate = ''; // YYYY-MM-DD (DateInput)
   let _editStartTime = ''; // HH:MM (TimePicker, 24h)
-  // Today's ISO date used to cap the DateInput so you can't pick a future day.
-  $: _todayIso = (() => { const d = new Date(); const pad = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; })();
-
   $: _selectedHours = $fastingDefaultHours || 16;
+  $: _elapsed = fastingDuration(Math.floor($elapsedMs / 60000), $_);
 
-  onMount(async () => {
-    await loadFasting();
-    // Recurring schedule — fire on Diary mount + on tab return
-    await checkScheduleAndStart();
+  onMount(() => {
+    let mounted = true;
     const onVis = () => { if (document.visibilityState === 'visible') checkScheduleAndStart(); };
-    document.addEventListener('visibilitychange', onVis);
-    onDestroy(() => document.removeEventListener('visibilitychange', onVis));
+    loadFasting().then(async () => {
+      if (!mounted) return;
+      await checkScheduleAndStart();
+      if (mounted) document.addEventListener('visibilitychange', onVis);
+    });
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVis);
+    };
   });
 
   $: _active = $activeFast;
@@ -63,6 +60,8 @@
   $: _reached   = _active && $elapsedMs >= _goalMs;
   $: _targetEnd = _active ? new Date(new Date(_active.start_at).getTime() + _goalMs) : null;
   $: _startedAt = _active ? new Date(_active.start_at) : null;
+  $: _referenceDay = localDateStr(_startedAt ? new Date(_startedAt.getTime() + $elapsedMs) : new Date());
+  $: _referenceTime = new Date(_referenceDay + 'T12:00:00');
 
   // Last completed fast — drives the "Last fast: 14h 23m, 2h ago" hint on idle.
   $: _lastFast = (() => {
@@ -74,108 +73,55 @@
   $: _lastFastDuration = _lastFast
     ? ((new Date(_lastFast.end_at) - new Date(_lastFast.start_at)) / 3600000)
     : 0;
-  $: _lastFastAgo = _lastFast ? _fmtAgo(Date.now() - new Date(_lastFast.end_at).getTime()) : '';
+  $: _lastFastAgo = _lastFast ? fastingAgo(Date.now() - new Date(_lastFast.end_at).getTime(), $locale, $_) : '';
 
   // Goal-reached push fires once per fast.
   let _notifiedFor = null;
   $: if (_reached && _active && _notifiedFor !== _active.id && $fastingNotifyOnGoal) {
     _notifiedFor = _active.id;
-    _fireReachedNotification();
+    _fireReachedNotification(_active.goal_hours || 16);
   }
-  async function _fireReachedNotification() {
+  async function _fireReachedNotification(hours) {
     try {
-      const { notify } = await import('../../lib/notifications.js');
-      const hours = ((_active.goal_hours) || 16).toFixed(1);
-      await notify('fastingNotifyOnGoal', 'Fast goal reached', `You've hit your ${hours}h fast goal.`, 5);
+      const { notifyLocalized } = await import('../../lib/notifications.js');
+      await notifyLocalized('fastingNotifyOnGoal', 'fasting', { hours: Math.round(hours * 10) / 10 });
     } catch {}
   }
 
-  function _fmtElapsed(ms) {
-    if (ms <= 0) return '0h 0m';
-    const totalMin = Math.floor(ms / 60000);
-    const h = Math.floor(totalMin / 60);
-    const m = totalMin % 60;
-    return `${h}h ${m}m`;
-  }
-
-  function _fmtTime(d) {
-    if (!d) return '';
-    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  }
-
-  // Format a date for the active-fast meta line. Disambiguates when the
-  // target end (or back-dated start) is on a different calendar day —
-  // overnight 16:8 fasts started in the evening end the next day, and just
-  // showing "Target 12:59 PM" is ambiguous about which day.
-  //   Same day      → "12:59 PM"
-  //   Yesterday     → "Yesterday 8:30 PM"
-  //   Tomorrow      → "Tomorrow 12:59 PM"
-  //   Further out   → "May 14, 12:59 PM"  (date format honors user's setting)
-  function _fmtDateTime(d) {
-    if (!d) return '';
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const diffDays = Math.round((target - today) / 86400000);
-    const time = _fmtTime(d);
-    if (diffDays === 0) return time;
-    if (diffDays === 1) return `Tomorrow ${time}`;
-    if (diffDays === -1) return `Yesterday ${time}`;
-    // Beyond ±1 day, render the date in the user's chosen format.
-    const fmt = $dateFormat || 'natural';
-    const m  = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    const y  = d.getFullYear();
-    let datePart;
-    if (fmt === 'US')   datePart = `${m}/${day}/${y}`;
-    else if (fmt === 'EU')  datePart = `${day}/${m}/${y}`;
-    else if (fmt === 'ISO') datePart = `${y}-${m}-${day}`;
-    else datePart = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    return `${datePart}, ${time}`;
-  }
-
-  function _fmtAgo(ms) {
-    const min = Math.floor(ms / 60000);
-    if (min < 60) return min <= 1 ? 'just now' : `${min}m ago`;
-    const h = Math.floor(min / 60);
-    if (h < 24) return `${h}h ago`;
-    const d = Math.floor(h / 24);
-    return d === 1 ? 'yesterday' : `${d}d ago`;
-  }
-
   async function _onStart() {
-    const hrs = _showCustom ? parseDecimal(_customHours) : _selectedHours;
-    if (!Number.isFinite(hrs) || hrs <= 0) {
-      showError('Enter a goal between 1 and 168 hours.');
+    const hrs = parseFastingGoal(_showCustom ? _customHours : _selectedHours);
+    if (hrs === null) {
+      showError($_('fasting.invalid_goal'));
       return;
     }
+    if (!await startFast(hrs)) return;
     fastingDefaultHours.set(hrs);
-    await startFast(hrs);
     _showCustom = false;
     _customName = '';
   }
 
   async function _onEnd() {
     const ok = await confirmDialog({
-      title: 'End your fast?',
-      message: `You've been fasting for ${_fmtElapsed($elapsedMs)}.`,
-      confirmText: 'End Fast',
+      title: $_('fasting.end_title'),
+      message: $_('fasting.end_message', { values: { duration: _elapsed } }),
+      confirmText: $_('fasting.end_fast'),
+      cancelText: $_('fasting.cancel'),
     });
     if (!ok) return;
     await endFast();
   }
 
   function _saveCustomPreset() {
-    const hrs = parseDecimal(_customHours);
-    if (!Number.isFinite(hrs) || hrs <= 0 || hrs > 168) {
-      showError('Enter a valid goal between 1 and 168 hours.');
+    const hrs = parseFastingGoal(_customHours);
+    if (hrs === null) {
+      showError($_('fasting.invalid_goal'));
       return;
     }
-    const name = (_customName || `${hrs}h`).trim().slice(0, 20);
+    const name = _customName.trim().slice(0, 20);
     const next = [...($fastingCustomPresets || []), { name, hours: hrs }].slice(-3);
     fastingCustomPresets.set(next);
     _customName = '';
-    showSuccess(`Saved "${name}" as a preset`);
+    showSuccess($_('fasting.preset_saved'));
   }
 
   async function _removeCustomPreset(idx) {
@@ -187,28 +133,32 @@
     if (!_active) return;
     const d = new Date(_active.start_at);
     const pad = n => String(n).padStart(2, '0');
-    _editStartDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    _editStartDate = localDateStr(d);
     _editStartTime = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     _editingStart = true;
   }
 
   async function _saveEditStart() {
-    if (!_active || !_editStartDate || !_editStartTime) return;
+    if (!_active) return;
+    if (!_editStartDate || !_editStartTime) { showError($_('fasting.invalid_start')); return; }
     // Compose a local Date from the date + time strings then send as ISO UTC.
     const [yy, mm, dd] = _editStartDate.split('-').map(n => parseInt(n));
     const [hh, mi]     = _editStartTime.split(':').map(n => parseInt(n));
     const newStart = new Date(yy, mm - 1, dd, hh, mi, 0, 0);
-    if (isNaN(newStart.getTime())) { showError('Invalid date/time'); return; }
-    if (newStart.getTime() > Date.now()) { showError('Start time can\'t be in the future'); return; }
+    if (isNaN(newStart.getTime())) { showError($_('fasting.invalid_start')); return; }
+    if (newStart.getTime() > Date.now()) { showError($_('fasting.future_start')); return; }
     if (newStart.getTime() < Date.now() - 7 * 24 * 3600 * 1000) {
-      showError('Start time too far in the past (max 7 days ago)'); return;
+      showError($_('fasting.old_start')); return;
     }
     try {
       await NtApi.patch(`/api/fasts/${_active.id}`, { start_at: newStart.toISOString() });
       await loadFasting();
       _editingStart = false;
-      showSuccess('Start time updated');
-    } catch (e) { showError(e?.message || 'Could not update'); }
+      showSuccess($_('fasting.start_updated'));
+    } catch (e) {
+      console.warn('[fasting] Could not update start time:', e?.message);
+      showError($_('fasting.update_failed'));
+    }
   }
 </script>
 
@@ -221,44 +171,50 @@
         <div class="fast-idle-title">{$_('fasting.start_fasting')}</div>
         {#if _lastFast}
           <div class="fast-last-hint">
-            Last fast: <strong>{_lastFastDuration.toFixed(1)}h</strong> · ended {_lastFastAgo}
+            {$_('fasting.last_fast_summary', { values: { hours: Math.round(_lastFastDuration * 10) / 10, ago: _lastFastAgo } })}
           </div>
         {/if}
         <div class="fast-idle-presets">
-          {#each BUILTIN_PRESETS as p}
-            <button class="fast-preset" class:active={!_showCustom && _selectedHours === p.hours}
-              on:click={() => { _showCustom = false; _selectedHours = p.hours; }}>
-              {p.label}
+          {#each FASTING_PRESETS as hours}
+            <button class="fast-preset" class:active={!_showCustom && _selectedHours === hours}
+              on:click={() => { _showCustom = false; _selectedHours = hours; }}>
+              {fastingPresetLabel(hours, $locale, $_)}
             </button>
           {/each}
           {#each ($fastingCustomPresets || []) as p, i}
+            {@const presetName = p.name || $_('fasting.hours_value', { values: { hours: p.hours } })}
             <button class="fast-preset custom-preset"
               class:active={!_showCustom && _selectedHours === p.hours}
               on:click={() => { _showCustom = false; _selectedHours = p.hours; }}
               on:contextmenu|preventDefault={async () => {
-                if (await confirmDialog({ title: `Remove "${p.name}"?`, confirmText: 'Remove', dangerous: true })) {
+                if (await confirmDialog({
+                  title: $_('fasting.remove_preset', { values: { name: presetName } }),
+                  confirmText: $_('diary.water.remove'),
+                  cancelText: $_('fasting.cancel'),
+                  dangerous: true,
+                })) {
                   _removeCustomPreset(i);
                 }
               }}
-              title="Long-press to remove">
-              {p.name}
+              title={$_('ui_copy.components_diary_fasting_widget.long_press_to_remove')}>
+              <bdi>{presetName}</bdi>
             </button>
           {/each}
           <button class="fast-preset" class:active={_showCustom}
             on:click={() => { _showCustom = true; if (!_customHours) _customHours = String(_selectedHours); }}>
-            Custom
+            {$_('diary.water.custom')}
           </button>
         </div>
         {#if _showCustom}
           <div class="fast-custom" transition:slide={{ duration: 140 }}>
             <input class="input" type="text" inputmode="decimal" use:decimalInput bind:value={_customHours}
-              placeholder={$_('fasting.hours_ph')} />
-            <span class="fast-custom-suffix">hours</span>
+              aria-label={$_('fasting.hours_ph')} placeholder={$_('fasting.hours_ph')} />
+            <span class="fast-custom-suffix">{$_('ui_copy.components_diary_fasting_widget.hours')}</span>
             {#if ($fastingCustomPresets || []).length < 3}
               <input class="input fast-custom-name" type="text" maxlength="20"
-                placeholder={$_('fasting.name_ph')} bind:value={_customName} />
+                aria-label={$_('fasting.name_ph')} placeholder={$_('fasting.name_ph')} bind:value={_customName} />
               <button class="btn-icon fast-custom-save" on:click={_saveCustomPreset}
-                title="Save as preset" aria-label="Save as preset">
+                title={$_('ui_copy.components_diary_fasting_widget.save_as_preset')} aria-label={$_('ui_copy.components_diary_fasting_widget.save_as_preset')}>
                 <span class="material-symbols-rounded">bookmark_add</span>
               </button>
             {/if}
@@ -274,15 +230,15 @@
         <span class="material-symbols-rounded fast-icon">{_reached ? 'check_circle' : 'timer'}</span>
         <div class="fast-active-main">
           <div class="fast-active-title">
-            {_reached ? 'Goal Reached' : 'Fasting'} · <strong>{_fmtElapsed($elapsedMs)}</strong>
+            {$_(_reached ? 'fasting.goal_reached' : 'fasting.in_progress')} · <strong>{_elapsed}</strong>
           </div>
           <div class="fast-active-meta">
             <button class="fast-edit-start" on:click={_openEditStart}
-              title="Edit start time" aria-label="Edit start time">
-              Started: {_fmtDateTime(_startedAt)}
+              title={$_('ui_copy.components_diary_fasting_widget.edit_start_time')} aria-label={$_('ui_copy.components_diary_fasting_widget.edit_start_time')}>
+              {$_('fasting.started_at', { values: { time: formatRelativeClock(_startedAt, _referenceTime, $dateFormat, $timeFormat, $locale, $_) } })}
               <span class="material-symbols-rounded">edit</span>
             </button>
-            · Goal: {_active.goal_hours}h · Target: {_fmtDateTime(_targetEnd)}
+            {$_('fasting.target_at', { values: { hours: _active.goal_hours || 16, time: formatRelativeClock(_targetEnd, _referenceTime, $dateFormat, $timeFormat, $locale, $_) } })}
           </div>
         </div>
         <button class="btn btn-secondary fast-end-btn" on:click={_onEnd}>{$_('fasting.end_fast')}</button>
@@ -293,12 +249,12 @@
       {#if _editingStart}
         <div class="fast-edit-row" transition:slide={{ duration: 140 }}>
           <div class="fast-edit-fields">
-            <DateInput bind:value={_editStartDate} max={_todayIso} />
-            <TimePicker bind:value={_editStartTime} />
+            <DateInput bind:value={_editStartDate} max={_referenceDay} />
+            <TimePicker bind:value={_editStartTime} exactMinutes />
           </div>
           <div class="fast-edit-actions">
             <button class="btn btn-secondary" on:click={() => _editingStart = false}>{$_('fasting.cancel')}</button>
-            <button class="btn btn-primary" on:click={_saveEditStart}>Save</button>
+            <button class="btn btn-primary" on:click={_saveEditStart}>{$_('common.save')}</button>
           </div>
         </div>
       {/if}
@@ -311,12 +267,12 @@
     background: var(--surface-1);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    border-left: 3px solid #8b5cf6;
+    border-inline-start: 3px solid #8b5cf6;
     padding: 12px 14px;
     margin: 0 var(--page-px) 12px;
   }
-  .fasting-card.active   { border-left-color: #f59e0b; }
-  .fasting-card.reached  { border-left-color: #10b981; }
+  .fasting-card.active   { border-inline-start-color: #f59e0b; }
+  .fasting-card.reached  { border-inline-start-color: #10b981; }
 
   .fast-idle { display: flex; align-items: center; gap: 12px; }
   .fast-icon { font-size: 28px; color: var(--accent); flex-shrink: 0; }
@@ -325,7 +281,6 @@
   .fast-idle-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
   .fast-idle-title { font-size: 14px; font-weight: 600; color: var(--text-1); }
   .fast-last-hint { font-size: 11px; color: var(--text-3); }
-  .fast-last-hint strong { color: var(--text-2); font-feature-settings: 'tnum'; }
 
   .fast-idle-presets { display: flex; gap: 4px; flex-wrap: wrap; }
   .fast-preset {

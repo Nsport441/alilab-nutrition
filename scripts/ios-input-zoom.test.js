@@ -3,6 +3,7 @@
  * get 16px on those devices only, and Copy buttons work on plain-http
  * installs (where navigator.clipboard does not exist).
  */
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -75,7 +76,7 @@ function walk(dir) {
 }
 
 test('fields that are larger than 16px on purpose keep their size on iOS', () => {
-  const srcDir = new URL('../src/', import.meta.url).pathname;
+  const srcDir = fileURLToPath(new URL('../src/', import.meta.url));
   const files = walk(srcDir).filter((f) => /\.(svelte|css)$/.test(f));
   const fieldClasses = new Set();
   for (const f of files) {
@@ -105,7 +106,7 @@ test('fields that are larger than 16px on purpose keep their size on iOS', () =>
 });
 
 test('every Copy button goes through copyText', () => {
-  const srcDir = new URL('../src/', import.meta.url).pathname;
+  const srcDir = fileURLToPath(new URL('../src/', import.meta.url));
   const offenders = walk(srcDir)
     .filter((f) => /\.(svelte|js)$/.test(f) && !f.endsWith('clipboard.js'))
     .filter((f) => /navigator\.clipboard\.writeText/.test(readFileSync(f, 'utf8')));

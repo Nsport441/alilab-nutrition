@@ -4,6 +4,7 @@ import { wrap } from '../logger.js';
 import { requireAuth, userMgmtActive } from '../middleware/auth.js';
 import { isServerOnlyKey } from '../lib/server-only-keys.js';
 import { fetchChecked, serviceBase } from '../lib/ssrf-guard.js';
+import { ntfyTitleHeader } from '../../src/lib/ntfy-title.js';
 
 // Push services usually live on the home network, so that's allowed for
 // every account; the address is still checked, and a redirect only
@@ -144,7 +145,7 @@ async function _pushTestHandler(req, res) {
       const topic = _s('ntfyTopic');
       const token = _s('ntfyToken');
       if (!topic) return res.status(400).json({ error: 'ntfy topic required' });
-      const headers = { 'Title': title || 'NutriTrace', 'Priority': String(Math.min(5, priority || 5)) };
+      const headers = { 'Title': ntfyTitleHeader(title || 'NutriTrace'), 'Priority': String(Math.min(5, priority || 5)) };
       if (token) headers['Authorization'] = `Bearer ${token}`;
       resp = await _sendPush(`${serviceBase(url) ?? url}/${encodeURIComponent(topic)}`, {
         method: 'POST', headers, body: message || 'Test notification — connected!',

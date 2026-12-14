@@ -1,4 +1,5 @@
 <script>
+  import { nutrientLabel } from '../../lib/regional-format.js';
   import { _ } from 'svelte-i18n';
   /**
    * NutritionFactsBox — FDA-style "Nutrition Facts" label.
@@ -30,7 +31,7 @@
   import {
     NUTRIMENTS, DEFAULT_VISIBLE_NUTRIMENT_IDS,
     dvPercent, isDerived,
-    energyLabel, energyUnitSuffix,
+    energyUnitSuffix,
     Nutrition,
   } from '../../lib/nutrition.js';
   import { visibleNutriments, energyUnit } from '../../stores/settings.js';
@@ -69,7 +70,7 @@
   $: caloriesValDisplay = caloriesNut
     ? Nutrition.displayEnergy(nutrition[caloriesNut.id], $energyUnit).value : null;
   $: caloriesUnitLabel = energyUnitSuffix($energyUnit);
-  $: caloriesRowLabel = energyLabel($energyUnit);
+  $: caloriesRowLabel = $_($energyUnit === 'kJ' ? 'nutrient_labels.energy' : 'nutrient_labels.calories');
   $: bodyRows = rows.filter(r => r.id !== 'calories');
 
   // Macros (incl. their sub-rows) go above the thick rule; vitamins +
@@ -107,7 +108,7 @@
   <div class="title">{$_('nutrition_facts.title')}</div>
 
   {#if servingsPerContainer}
-    <div class="serving-line">{servingsPerContainer} servings per container</div>
+    <div class="serving-line">{servingsPerContainer} {$_('ui_copy.components_ui_nutrition_facts_box.servings_per_container')}</div>
   {/if}
   <div class="serving-line">
     <strong>{$_('nutrition_facts.serving_size')}</strong>
@@ -119,7 +120,7 @@
       {:else if servings}
         1 of {servings}
       {:else}
-        per serving
+        {$_('foods.detail.per_serving')}
       {/if}
     </span>
   </div>
@@ -137,7 +138,7 @@
     <div class="rule mid"></div>
   {/if}
 
-  <div class="dv-header">% Daily Value*</div>
+  <div class="dv-header">{$_('ui_copy.components_ui_nutrition_facts_box.daily_value')}</div>
 
   {#each macroRows as nut (nut.id)}
     {@const v = nutrition[nut.id]}
@@ -145,14 +146,14 @@
     {@const depth = _depth(nut)}
     {@const derived = isDerived(nutrition, nut.id)}
     <div class="row" class:bold={nut.bold && depth === 0} class:italic={nut.italic}
-      style={depth > 0 ? `padding-left:${depth * 14}px` : ''}>
+      style={depth > 0 ? `padding-inline-start:${depth * 14}px` : ''}>
       <span class="row-label">
         {#if nut.id === 'added-sugars'}
           <!-- FDA format: "Includes <qty> Added Sugars". Qty is
                embedded between "Includes" and the label. -->
-          <span class="row-name">Includes {fmt(v, nut.unit)} {nut.label}</span>
+          <span class="row-name">{$_('ui_copy.components_ui_nutrition_facts_box.includes')} {fmt(v, nut.unit)} {nutrientLabel(nut, $_)}</span>
         {:else}
-          <span class="row-name">{nut.label}</span>
+          <span class="row-name">{nutrientLabel(nut, $_)}</span>
           <span class="row-value">{fmt(v, nut.unit)}</span>
         {/if}
         {#if derived}
@@ -171,7 +172,7 @@
       {@const dv = dvPercent(nut, v)}
       <div class="row vmin" class:no-bottom={i === vitMinRows.length - 1}>
         <span class="row-label">
-          <span class="row-name">{nut.label}</span>
+          <span class="row-name">{nutrientLabel(nut, $_)}</span>
           <span class="row-value">{fmt(v, nut.unit)}</span>
         </span>
         <span class="row-dv">{dv != null ? `${dv}%` : ''}</span>
@@ -181,9 +182,7 @@
 
   <div class="rule thick"></div>
   <p class="footnote">
-    * The % Daily Value (DV) tells you how much a nutrient in a serving
-    of food contributes to a daily diet. 2,000 calories a day is used
-    for general nutrition advice.
+    {$_('ui_copy.components_ui_nutrition_facts_box.the_daily_value_dv_tells_you_how')}
   </p>
 </div>
 {/if}

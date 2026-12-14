@@ -1,4 +1,6 @@
 <script>
+  import { locale } from 'svelte-i18n';
+  import { isRtlLocale } from '../../i18n/index.js';
   import { fly, fade } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { location, push } from 'svelte-spa-router';
@@ -115,16 +117,16 @@
   <aside
     class="sidebar-panel"
     class:sidebar-persistent={persistent}
-    in:fly={{ x: -280, duration: persistent ? 0 : 280, easing: cubicOut }}
-    out:fly={{ x: -280, duration: persistent ? 0 : 200 }}
-    aria-label="Navigation menu"
+    in:fly={{ x: isRtlLocale($locale) ? 280 : -280, duration: persistent ? 0 : 280, easing: cubicOut }}
+    out:fly={{ x: isRtlLocale($locale) ? 280 : -280, duration: persistent ? 0 : 200 }}
+    aria-label={$_('ui_copy.components_layout_sidebar.navigation_menu')}
   >
     <!-- App branding -->
     <div class="sidebar-brand">
-      <img class="brand-icon" src={iconUrl('/icons/alilab-nutrition-192.png')} alt="AliLab Nutrition" />
+      <img class="brand-icon alilab-symbol" src={iconUrl('/icons/alilab-nutrition-192.png')} alt="" />
       <div class="brand-text">
-        <span class="brand-name">AliLab Nutrition</span>
-        <span class="brand-tagline">Personal Nutrition Tracker</span>
+        <span class="brand-name alilab-wordmark">{$_('brand.name')}</span>
+        <span class="brand-tagline">{$_('brand.tagline')}</span>
       </div>
     </div>
 
@@ -202,10 +204,10 @@
 
   .sidebar-panel {
     position: fixed;
-    top: 0; left: 0; bottom: 0;
+    top: 0; inset-inline-start: 0; bottom: 0;
     width: 280px;
     background: var(--surface-1);
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
     z-index: 101;
     display: flex;
     flex-direction: column;
@@ -236,10 +238,6 @@
     font-size: 20px;
     font-weight: 700;
     letter-spacing: -0.01em;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
   }
   .brand-tagline { font-size: 12px; color: var(--text-3); }
 
@@ -266,7 +264,7 @@
     color: var(--text-2);
     font-size: 15px;
     font-weight: 500;
-    text-align: left;
+    text-align: start;
     width: 100%;
     position: relative;
     transition: background var(--dur-fast), color var(--dur-fast);
@@ -285,7 +283,7 @@
   .nav-update-dot {
     position: absolute;
     top: 0;
-    right: -2px;
+    inset-inline-end: -2px;
     width: 8px;
     height: 8px;
     border-radius: 50%;
@@ -305,7 +303,7 @@
     border-radius: var(--radius-full);
     background: var(--accent);
     position: absolute;
-    right: -10px;
+    inset-inline-end: -10px;
     top: 50%;
     transform: translateY(-50%);
   }

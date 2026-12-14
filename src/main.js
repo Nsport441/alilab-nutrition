@@ -22,7 +22,9 @@ import './styles/forms.css';
 import './styles/fold.css';
 import App from './App.svelte';
 import { DB } from './lib/db.js';
+import { waitLocale } from 'svelte-i18n';
 import { initI18n } from './i18n/index.js';
+import { applyTheme, appearance } from './stores/settings.js';
 
 // Pick browser-detected locale for first paint; the App-level subscription to
 // the `language` store flips it to the user's saved preference once that loads.
@@ -30,12 +32,7 @@ initI18n();
 
 // Sync system theme changes when appearance = 'system'
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
-  const appearance = localStorage.getItem('wl_appearance') || 'system';
-  if (appearance === 'system') {
-    document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
-    const meta = document.getElementById('theme-color-meta');
-    if (meta) meta.content = e.matches ? '#0A0B0F' : '#F5F7FA';
-  }
+  if (appearance.get() === 'system') applyTheme(e.matches);
 });
 
 // Boot
@@ -48,6 +45,7 @@ DB.init()
       const { loadImageMap } = await import('./lib/platform.js');
       await loadImageMap();
     }
+    await waitLocale();
     new App({ target: document.getElementById('app') });
   })
   .catch(err => {

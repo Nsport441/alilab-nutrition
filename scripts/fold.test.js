@@ -193,5 +193,6 @@ test("half open, the Diary's meals take both pages and the rail follows below; G
   // Goals: two pages with the crease as the gutter, or the preview below.
   assert.match(goals, /import \{ fold \} from '\.\.\/lib\/fold\.js';/);
   assert.match(goals, /class="goals-body" bind:this=\{goalsBodyEl\} class:fold-pages=\{goalsFoldPages\}/);
-  assert.match(goals, /:global\(html\.fold-book\.wide-content\) \.goals-body\.fold-pages \{\s*grid-template-columns: var\(--goals-left-w\) minmax\(0, 1fr\);\s*column-gap: var\(--goals-hinge\);/);
+  assert.match(goals, /\$: goalsFoldStartW = \$locale === 'fa' \? goalsBodyW - goalsFoldLeftW - goalsHinge : goalsFoldLeftW;/);
+  assert.match(goals, /:global\(html\.fold-book\.wide-content\) \.goals-body\.fold-pages \{\s*grid-template-columns: var\(--goals-start-w\) minmax\(0, 1fr\);\s*column-gap: var\(--goals-hinge\);/);
 });

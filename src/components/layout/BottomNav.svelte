@@ -35,11 +35,11 @@
   function go(path) { push(path); }
 </script>
 
-<nav class="bottom-nav" role="navigation" aria-label="Main navigation">
+<nav class="bottom-nav" role="navigation" aria-label={$_('ui_copy.components_layout_bottom_nav.main_navigation')}>
   <!-- Sliding pill indicator -->
   <div
     class="nav-pill"
-    style="left: calc({(activeIdx / tabs.length * 100).toFixed(2)}%); width: calc(100% / {tabs.length})"
+    style="inset-inline-start: calc({(activeIdx / tabs.length * 100).toFixed(2)}%); width: calc(100% / {tabs.length})"
   ></div>
 
   {#each tabs as tab, i}
@@ -83,13 +83,13 @@
   .nav-pill {
     position: absolute;
     top: 6px;
-    left: 0; /* overridden by inline style */
+    inset-inline-start: 0; /* overridden by inline style */
     /* width overridden by inline style */
     height: calc(100% - 12px - var(--safe-bottom));
     background: linear-gradient(135deg, var(--accent-dim), rgba(79,255,176,0.22));
     border-radius: var(--radius-md);
     box-shadow: 0 0 16px var(--accent-dim);
-    transition: left var(--dur-base) var(--ease-inout);
+    transition: inset-inline-start var(--dur-base) var(--ease-inout);
     pointer-events: none;
   }
 
@@ -121,7 +121,7 @@
   .nav-update-dot {
     position: absolute;
     top: -1px;
-    right: -3px;
+    inset-inline-end: -3px;
     width: 8px;
     height: 8px;
     border-radius: 50%;

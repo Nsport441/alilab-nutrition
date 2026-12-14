@@ -16,6 +16,7 @@
   $: VOICE_LANGS = [
     { value: 'auto',  label: $_('settings_trace.voice_langs.auto')  },
     { value: 'en-US', label: $_('settings_trace.voice_langs.en_US') },
+    { value: 'fa-IR', label: $_('regional_display.persian_language') },
     { value: 'en-GB', label: $_('settings_trace.voice_langs.en_GB') },
     { value: 'it-IT', label: $_('settings_trace.voice_langs.it_IT') },
     { value: 'es-ES', label: $_('settings_trace.voice_langs.es_ES') },

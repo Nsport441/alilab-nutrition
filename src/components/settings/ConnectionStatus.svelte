@@ -1,4 +1,5 @@
 <script>
+  import { _ } from 'svelte-i18n';
   /**
    * ConnectionStatus — top-of-card banner for any integration that
    * connects to an external API. Promotes a single look + affordance
@@ -98,7 +99,7 @@
   <div class="status-pill fail">
     <div class="status-main">
       <span class="material-symbols-rounded">error</span>
-      <span>Not connected{error ? `: ${error}` : ''}</span>
+      <span>{$_('ui_copy.components_settings_connection_status.not_connected')}{error ? `: ${error}` : ''}</span>
       <div class="status-actions">
         <slot name="action">
           {#if onRetest}

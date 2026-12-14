@@ -16,6 +16,9 @@
   years back so a date 30+ years prior is reachable in two taps.
 -->
 <script>
+  import { _, locale } from 'svelte-i18n';
+  import { dateFormat } from '../../stores/settings.js';
+  import { addLocalDays, calendarParts, monthStart } from '../../lib/regional-format.js';
   import { createEventDispatcher } from 'svelte';
   import { localDateStr } from '../../lib/db.js';
 
@@ -31,64 +34,42 @@
 
   const dispatch = createEventDispatcher();
 
-  // Initialise calendar view from value (or today if empty)
-  function _seedDate(v) {
-    if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
-      return new Date(v + 'T12:00:00');
-    }
-    return new Date();
-  }
-  let _seed = _seedDate(value);
-  let calYear  = _seed.getFullYear();
-  let calMonth = _seed.getMonth();
-
-  $: calFirstDay    = new Date(calYear, calMonth, 1).getDay();
-  $: calDaysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-
-  // Nav-bound caps
-  $: calAtMax = (() => {
-    if (!max) return false;
-    const [my, mm] = max.split('-').map(Number);
-    return calYear > my || (calYear === my && calMonth + 1 > mm);
-  })();
-  $: calAtMin = (() => {
-    if (!min) return false;
-    const [my, mm] = min.split('-').map(Number);
-    return calYear < my || (calYear === my && calMonth + 1 < mm);
-  })();
-
-  let showYearPicker  = false;
+  const parseIso = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + 'T12:00:00') : new Date();
+  let calYear;
+  let calMonth;
+  let showYearPicker = false;
   let showMonthPicker = false;
-  $: calMonthName = new Date(calYear, calMonth, 1).toLocaleDateString(undefined, { month: 'long' });
 
-  // Year-grid range: respect min/max if set, otherwise default ±10 years from
-  // today (suitable for date-jumping in Diary). When max is set without min
-  // (the birthday case), span ~100 years back so users picking a long-ago
-  // date can reach it in one tap on the year grid + one tap on the day grid.
+  $: calendar = $dateFormat === 'persian' ? 'persian' : 'gregory';
+  $: ({ year: calYear, month: calMonth } = calendarParts(parseIso(value), calendar));
+  $: start = monthStart(calYear, calMonth, calendar);
+  $: next = monthStart(calYear, calMonth + 1, calendar);
+  $: firstWeekday = $locale === 'fa' ? 6 : 0;
+  $: calFirstDay = (start.getDay() - firstWeekday + 7) % 7;
+  // Both dates are at local noon. Rounding avoids a DST change turning
+  // a 30-day calendar month into 29.96 or 30.04 days.
+  $: calDaysInMonth = Math.round((next - start) / 86_400_000);
+  $: calAtMax = !!max && localDateStr(next) > max;
+  $: calAtMin = !!min && localDateStr(start) <= min;
+  $: number = new Intl.NumberFormat($locale || 'en', { useGrouping: false });
+  $: calMonthName = start.toLocaleDateString($locale || 'en', { calendar, month: 'long' });
+  $: monthNames = Array.from({ length: 12 }, (_, idx) => ({
+    idx,
+    short: monthStart(calYear, idx, calendar).toLocaleDateString($locale || 'en', { calendar, month: 'short' }),
+  }));
+  $: weekdays = Array.from({ length: 7 }, (_, offset) =>
+    new Date(2024, 0, 7 + ((offset + firstWeekday) % 7), 12)
+      .toLocaleDateString($locale || 'en', { weekday: 'short' }));
+
+  // A bounded date picker uses the same calendar for its year range.
   $: yearRange = (() => {
-    const today = new Date().getFullYear();
-    if (min && max) {
-      const a = Number(min.slice(0, 4));
-      const b = Number(max.slice(0, 4));
-      return Array.from({ length: b - a + 1 }, (_, i) => a + i);
-    }
-    if (max) {
-      const b = Number(max.slice(0, 4));
-      return Array.from({ length: 105 }, (_, i) => (b - 100) + i);
-    }
-    if (min) {
-      const a = Number(min.slice(0, 4));
-      return Array.from({ length: 105 }, (_, i) => a + i);
-    }
-    return Array.from({ length: 22 }, (_, i) => (today - 10) + i);
+    const today = calendarParts(new Date(), calendar).year;
+    const a = min ? calendarParts(parseIso(min), calendar).year : null;
+    const b = max ? calendarParts(parseIso(max), calendar).year : null;
+    const first = a ?? (b === null ? today - 10 : b - 100);
+    const last = b ?? (a === null ? today + 11 : a + 104);
+    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
   })();
-
-  const monthNames = [
-    {idx:0,short:'Jan'},{idx:1,short:'Feb'},{idx:2,short:'Mar'},
-    {idx:3,short:'Apr'},{idx:4,short:'May'},{idx:5,short:'Jun'},
-    {idx:6,short:'Jul'},{idx:7,short:'Aug'},{idx:8,short:'Sep'},
-    {idx:9,short:'Oct'},{idx:10,short:'Nov'},{idx:11,short:'Dec'},
-  ];
 
   function _todayStr() { return localDateStr(); }
 
@@ -114,19 +95,19 @@
 <div class="date-picker">
   <!-- Month / year navigation -->
   <div class="dp-nav">
-    <button class="btn-icon dp-nav-btn" on:click={calPrevMonth} disabled={calAtMin} aria-label="Previous month">
-      <span class="material-symbols-rounded">chevron_left</span>
+    <button class="btn-icon dp-nav-btn" on:click={calPrevMonth} disabled={calAtMin} aria-label={$_('regional_display.prev_month')}>
+      <span class="material-symbols-rounded bidi-arrow">chevron_left</span>
     </button>
     <div class="dp-month-year">
-      <button class="dp-month-btn" on:click={() => { showMonthPicker = !showMonthPicker; showYearPicker = false; }} title="Pick month">
-        {calMonthName}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-left:2px">{showMonthPicker ? 'expand_less' : 'expand_more'}</span>
+      <button class="dp-month-btn" on:click={() => { showMonthPicker = !showMonthPicker; showYearPicker = false; }} title={$_('regional_display.pick_month')}>
+        {calMonthName}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-inline-start:2px">{showMonthPicker ? 'expand_less' : 'expand_more'}</span>
       </button>
-      <button class="dp-year-btn" on:click={() => { showYearPicker = !showYearPicker; showMonthPicker = false; }} title="Pick year">
-        {calYear}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-left:2px">{showYearPicker ? 'expand_less' : 'expand_more'}</span>
+      <button class="dp-year-btn" on:click={() => { showYearPicker = !showYearPicker; showMonthPicker = false; }} title={$_('regional_display.pick_year')}>
+        {number.format(calYear)}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-inline-start:2px">{showYearPicker ? 'expand_less' : 'expand_more'}</span>
       </button>
     </div>
-    <button class="btn-icon dp-nav-btn" on:click={calNextMonth} disabled={calAtMax} aria-label="Next month">
-      <span class="material-symbols-rounded">chevron_right</span>
+    <button class="btn-icon dp-nav-btn" on:click={calNextMonth} disabled={calAtMax} aria-label={$_('regional_display.next_month')}>
+      <span class="material-symbols-rounded bidi-arrow">chevron_right</span>
     </button>
   </div>
 
@@ -134,7 +115,7 @@
     <div class="dp-year-grid">
       {#each yearRange as yr}
         <button class="dp-yr-btn" class:dp-yr-sel={yr === calYear}
-          on:click={() => { calYear = yr; showYearPicker = false; }}>{yr}</button>
+          on:click={() => { calYear = yr; showYearPicker = false; }}>{number.format(yr)}</button>
       {/each}
     </div>
   {:else if showMonthPicker}
@@ -146,7 +127,7 @@
     </div>
   {:else}
     <div class="dp-grid">
-      {#each ['Su','Mo','Tu','We','Th','Fr','Sa'] as dh}
+      {#each weekdays as dh}
         <div class="dp-dh">{dh}</div>
       {/each}
       {#each {length: calFirstDay} as _}
@@ -154,7 +135,7 @@
       {/each}
       {#each {length: calDaysInMonth} as _, di}
         {@const day = di + 1}
-        {@const ds = calYear + '-' + String(calMonth+1).padStart(2,'0') + '-' + String(day).padStart(2,'0')}
+        {@const ds = localDateStr(addLocalDays(start, di))}
         {@const blocked = (max && ds > max) || (min && ds < min)}
         <button class="dp-day"
           class:dp-today={ds === _todayStr()}
@@ -163,7 +144,7 @@
           class:dp-complete={completedDays && completedDays.has && completedDays.has(ds)}
           disabled={blocked}
           on:click={() => _selectDay(ds)}>
-          {day}
+          {number.format(day)}
         </button>
       {/each}
     </div>

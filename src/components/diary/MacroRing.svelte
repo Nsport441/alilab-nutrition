@@ -2,7 +2,7 @@
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import { slide } from 'svelte/transition';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
   import { energyUnit, macroLegendMode } from '../../stores/settings.js';
   import { Nutrition } from '../../lib/nutrition.js';
 
@@ -21,6 +21,8 @@
   // Internal arithmetic stays in kcal for the macro arc math.
   $: _displayCals = Nutrition.displayEnergy($aCals, $energyUnit);
   $: _displayGoal = Nutrition.displayEnergy(caloriesGoal, $energyUnit);
+  $: number = new Intl.NumberFormat($locale || 'en');
+  $: percent = new Intl.NumberFormat($locale || 'en', { style: 'percent' });
 
   const SIZE = 200;
   const STROKE = 14;
@@ -151,10 +153,10 @@
 
   <!-- Centre text -->
   <div class="ring-center">
-    <span class="ring-cals">{_displayCals.value.toLocaleString()}</span>
+    <span class="ring-cals">{number.format(_displayCals.value)}</span>
     <span class="ring-unit">{_displayCals.unit}</span>
     {#if caloriesGoal}
-      <span class="ring-goal">of {_displayGoal.value.toLocaleString()}</span>
+      <span class="ring-goal">{$_('regional_display.of_goal', { values: { goal: number.format(_displayGoal.value) } })}</span>
     {/if}
   </div>
 
@@ -169,17 +171,17 @@
   <div class="macro-legend" transition:slide|local={{ duration: 220, easing: cubicOut }}>
     <div class="macro-item">
       <span class="dot protein"></span>
-      <span class="macro-val">{macroPcts.protein}%</span>
+      <span class="macro-val">{percent.format(macroPcts.protein / 100)}</span>
       <span class="macro-lbl">{$_('diary_deep.protein')}</span>
     </div>
     <div class="macro-item">
       <span class="dot carbs"></span>
-      <span class="macro-val">{macroPcts.carbs}%</span>
+      <span class="macro-val">{percent.format(macroPcts.carbs / 100)}</span>
       <span class="macro-lbl">{$_('diary_deep.carbs')}</span>
     </div>
     <div class="macro-item">
       <span class="dot fat"></span>
-      <span class="macro-val">{macroPcts.fat}%</span>
+      <span class="macro-val">{percent.format(macroPcts.fat / 100)}</span>
       <span class="macro-lbl">{$_('diary_deep.fat')}</span>
     </div>
   </div>

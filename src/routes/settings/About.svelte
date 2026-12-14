@@ -7,9 +7,9 @@
 <div class="section-body">
   <div class="card settings-card">
     <div class="about-hero">
-      <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt="AliLab Nutrition" class="about-icon" />
+      <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt="" class="about-icon alilab-symbol" />
       <div>
-        <div class="about-name">AliLab Nutrition</div>
+        <div class="about-name alilab-wordmark">{$_('brand.name')}</div>
         <div class="about-version text-3 text-sm">
           {APP_VERSION}
           <span class="platform-tag">{isNative ? 'Android' : 'PWA'}</span>
@@ -18,32 +18,28 @@
     </div>
     <div class="setting-divider"></div>
     <div class="about-desc">
-      <strong>AliLab Nutrition</strong> — developed by AliLab, based on the open-source NutriTrace project.
-      This development version is not a validated clinical product.
-      <a href="https://github.com/Nsport441/alilab-nutrition/tree/alilab-dev" target="_blank" rel="noopener" class="about-link">AliLab development source</a>
-      (AGPL-3.0).
+      <strong>{$_('brand.name')}</strong> {$_('ui_copy.routes_settings_about.developed_by_alilab_based_on_the_open')}
+      <a href="https://github.com/Nsport441/alilab-nutrition/tree/alilab-dev" target="_blank" rel="noopener" class="about-link">{$_('ui_copy.routes_settings_about.alilab_development_source')}</a>
+      {$_('ui_copy.routes_settings_about.agpl')}
     </div>
     <div class="setting-divider"></div>
     <div class="about-desc">
-      Trace Every Bite — Personal Nutrition Tracker. NutriTrace is a self-hosted nutrition,
-      wellness, and fitness tracker built for privacy. Your data lives on your server, not
-      in the cloud. Features food diary, wellness integrations (Fitbit, Garmin, Withings,
-      Health Connect), AI assistant, workout GPS maps, goal tracking, and more.
+      {$_('ui_copy.routes_settings_about.trace_every_bite_personal_nutrition_tracker_nutritrace')}
     </div>
     <div class="setting-divider"></div>
     <div class="about-row">
       <span class="material-symbols-rounded about-feat-icon">database</span>
-      <span>Self-hosted — your data, your server</span>
+      <span>{$_('ui_copy.routes_settings_about.self_hosted_your_data_your_server')}</span>
     </div>
     <div class="setting-divider"></div>
     <div class="about-row">
       <span class="material-symbols-rounded about-feat-icon">phone_android</span>
-      <span>Native Android app with offline support, plus a PWA for any browser</span>
+      <span>{$_('ui_copy.routes_settings_about.native_android_app_with_offline_support_plus')}</span>
     </div>
     <div class="setting-divider"></div>
     <div class="about-row">
       <span class="material-symbols-rounded about-feat-icon">lock</span>
-      <span>No tracking, no ads, no third-party analytics</span>
+      <span>{$_('ui_copy.routes_settings_about.no_tracking_no_ads_no_third_party')}</span>
     </div>
     <div class="setting-divider"></div>
     <div class="about-row">
@@ -58,7 +54,7 @@
     <div class="setting-divider"></div>
     <div class="about-row">
       <span class="material-symbols-rounded about-feat-icon">apps</span>
-      <span>{$_('settings_about.family_line_prefix')}<a href="https://traceapps.github.io/docs/" target="_blank" rel="noopener" class="about-link">TraceApps</a>{$_('settings_about.family_line_suffix')}</span>
+      <span>{$_('settings_about.family_line_prefix')}<a href="https://traceapps.github.io/docs/" target="_blank" rel="noopener" class="about-link">{$_('ui_copy.routes_settings_about.traceapps')}</a>{$_('settings_about.family_line_suffix')}</span>
     </div>
     <div class="setting-divider"></div>
     <!-- Weblate credit line (Libre plan attribution). Passive callout —
@@ -66,23 +62,11 @@
          everyone else just reads it as a credit. -->
     <div class="about-row">
       <span class="material-symbols-rounded about-feat-icon">translate</span>
-      <span>{$_('settings_about.translations_from')} <a href="https://hosted.weblate.org/engage/nutritrace/" target="_blank" rel="noopener" class="about-link">Weblate</a></span>
+      <span>{$_('settings_about.translations_from')} <a href="https://hosted.weblate.org/engage/nutritrace/" target="_blank" rel="noopener" class="about-link">{$_('ui_copy.routes_settings_about.weblate')}</a></span>
     </div>
     <div class="setting-divider"></div>
     <div class="about-desc" style="font-size:11px;color:var(--text-3);line-height:1.5">
-      <strong>Disclaimer.</strong> AliLab Nutrition is not medical, health, or nutrition-professional
-      software. It does not provide medical advice, diagnosis, treatment, or personalized nutrition
-      prescriptions. Food entries, calorie and macro tracking, Trace AI suggestions, Smart Log
-      parsing, Scan Label output, Goal Insights, Adaptive TDEE recommendations, wellness scores
-      (readiness, stress, sleep quality), and any analytical output are for informational and
-      self-tracking purposes only. Nutrition decisions can interact with medical conditions
-      (diabetes, eating disorders, food allergies, pregnancy, breastfeeding, pediatric needs,
-      kidney or liver disease, metabolic disorders) in ways this app cannot assess. Consult a
-      qualified healthcare professional, registered dietitian, or licensed nutritionist before
-      starting a new eating plan, calorie target, or making significant dietary changes. Trace
-      AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute
-      for human judgment or professional advice. Food nutrition data from Open Food Facts is
-      community-curated and may contain inaccuracies. Use at your own risk.
+      <strong>{$_('ui_copy.routes_settings_about.disclaimer')}</strong> {$_('ui_copy.routes_settings_about.alilab_nutrition_is_not_medical_health_or')}
     </div>
   </div>
 </div>

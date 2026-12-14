@@ -26,7 +26,7 @@
   import { addQuickCalories } from '../../stores/diary.js';
   import { energyUnit } from '../../stores/settings.js';
   import { showError } from '../../stores/toast.js';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
   import { decimalInput, parseDecimal } from '../../lib/decimal-input.js';
 
   export let open = false;
@@ -60,6 +60,7 @@
 
   $: _isKj = $energyUnit === 'kJ';
   $: _unitLabel = _isKj ? 'kJ' : 'kcal';
+  $: number = new Intl.NumberFormat($locale || 'en', { useGrouping: false });
 
   function _parseOpt(v) {
     if (v == null || v === '') return undefined;
@@ -70,7 +71,7 @@
   async function _save() {
     const raw = parseDecimal(_value);
     if (!Number.isFinite(raw) || raw <= 0) {
-      showError(`Enter a positive ${_unitLabel} value.`);
+      showError($_('diary_interactions.valid_energy', { values: { unit: _unitLabel } }));
       return;
     }
     // kJ → kcal: 1 kcal = 4.184 kJ. Store as kcal internally (matches the
@@ -88,8 +89,8 @@
       });
       dispatch('added', { kcal, name: _name || 'Quick Calories', meal });
       open = false;
-    } catch (e) {
-      showError(e.message || 'Could not save quick calories.');
+    } catch {
+      showError($_('diary.quick_calories.save_failed'));
     } finally {
       _saving = false;
     }
@@ -100,20 +101,21 @@
   }
 </script>
 
-<Sheet bind:open title="Quick Calories{mealName ? `: ${mealName}` : ''}">
+<Sheet bind:open title={mealName ? $_('diary.quick_calories.title_meal', { values: { meal: mealName } }) : $_('diary.quick_calories.title')}>
   <div class="qc-body">
     <p class="qc-help">
-      Log just the {_unitLabel} when you don't have full nutrition info, or when you don't want to model the food. Optional macros are stored only when you fill them in. Adds straight to the diary; no food entry is created.
+      {$_('diary.quick_calories.help', { values: { unit: _unitLabel } })}
     </p>
 
-    <label class="form-label" for="qc-name">Name (optional)</label>
+    <label class="form-label" for="qc-name">{$_('diary.quick_calories.name_label')}</label>
     <input id="qc-name" class="input" type="text" maxlength="60"
-           placeholder={$_('quick_calories.name_ph')}
+           placeholder={$_('diary.quick_calories.name_placeholder')}
            bind:value={_name} on:keydown={_onKey} />
 
     <div class="qc-kcal-pill" style="background:var(--macro-calories-dim)">
       <input id="qc-value" class="qc-kcal-input" type="text" inputmode="numeric" use:decimalInput
-             placeholder={_isKj ? '1000' : '240'}
+             aria-label={$_('diary.quick_calories.value_label', { values: { unit: _unitLabel } })}
+             placeholder={number.format(_isKj ? 1000 : 240)}
              style="color:var(--macro-calories)"
              bind:value={_value} bind:this={_inputEl} on:keydown={_onKey} />
       <span class="qc-kcal-unit" style="color:var(--macro-calories)">{_unitLabel.toUpperCase()}</span>
@@ -124,7 +126,7 @@
       <div class="qc-macro-pill" style="background:var(--macro-protein-dim)">
         <div class="qc-macro-val-row">
           <input class="qc-macro-input" type="text" inputmode="decimal" use:decimalInput
-                 min="0" step="0.1" placeholder="0"
+                 min="0" step="0.1" placeholder={number.format(0)} aria-label={$_('quick_calories.protein')}
                  style="color:var(--macro-protein); --qc-w:{Math.max(1, String(_protein || '').length)}ch"
                  bind:value={_protein} on:keydown={_onKey} />
           <span class="qc-macro-unit" style="color:var(--macro-protein)">g</span>
@@ -134,7 +136,7 @@
       <div class="qc-macro-pill" style="background:var(--macro-carbs-dim)">
         <div class="qc-macro-val-row">
           <input class="qc-macro-input" type="text" inputmode="decimal" use:decimalInput
-                 min="0" step="0.1" placeholder="0"
+                 min="0" step="0.1" placeholder={number.format(0)} aria-label={$_('quick_calories.carbs')}
                  style="color:var(--macro-carbs); --qc-w:{Math.max(1, String(_carbs || '').length)}ch"
                  bind:value={_carbs} on:keydown={_onKey} />
           <span class="qc-macro-unit" style="color:var(--macro-carbs)">g</span>
@@ -144,19 +146,19 @@
       <div class="qc-macro-pill" style="background:var(--macro-fat-dim)">
         <div class="qc-macro-val-row">
           <input class="qc-macro-input" type="text" inputmode="decimal" use:decimalInput
-                 min="0" step="0.1" placeholder="0"
+                 min="0" step="0.1" placeholder={number.format(0)} aria-label={$_('diary_deep.fat')}
                  style="color:var(--macro-fat); --qc-w:{Math.max(1, String(_fat || '').length)}ch"
                  bind:value={_fat} on:keydown={_onKey} />
           <span class="qc-macro-unit" style="color:var(--macro-fat)">g</span>
         </div>
-        <span class="qc-macro-label">Fat</span>
+        <span class="qc-macro-label">{$_('diary_deep.fat')}</span>
       </div>
     </div>
 
     <div class="qc-actions">
-      <button class="btn btn-secondary" on:click={() => open = false} disabled={_saving}>{$_('quick_calories.cancel')}</button>
+      <button class="btn btn-secondary" on:click={() => open = false} disabled={_saving}>{$_('diary.quick_calories.cancel')}</button>
       <button class="btn btn-primary" on:click={_save} disabled={_saving || !_value}>
-        {_saving ? 'Adding…' : 'Add'}
+        {_saving ? $_('diary.quick_calories.adding') : $_('diary.quick_calories.add')}
       </button>
     </div>
   </div>

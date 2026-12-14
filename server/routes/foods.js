@@ -6,7 +6,7 @@ import { requireAuth, userMgmtActive } from '../middleware/auth.js';
 import { sharingEnabled, canRead as _canRead } from '../lib/sharing.js';
 import { resolveNewItemVisibility } from '../lib/default-visibility.js';
 import { localizeImage, isExternalUrl } from '../lib/image-localizer.js';
-import { sendFoodShared, isEmailConfigured } from '../email.js';
+import { emailLanguage, sendFoodShared, isEmailConfigured } from '../email.js';
 import { logger } from '../logger.js';
 import { ownerOrOptIn } from '../lib/outbound-policy.js';
 import { cleanCreateKey, findByCreateKey, setCreateKey } from '../lib/create-keys.js';
@@ -305,7 +305,7 @@ router.patch('/:id/share', wrap((req, res) => {
     ).all(...newGrantees);
     for (const row of rows) {
       if (!row.email || !base) continue;
-      sendFoodShared(row.email, food.name, sharerName, viewUrl)
+      sendFoodShared(row.email, food.name, sharerName, viewUrl, emailLanguage(row.id))
         .catch(e => logger.debug?.(`[share] food email to ${row.email} failed: ${e.message}`));
     }
   }

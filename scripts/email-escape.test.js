@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const src = readFileSync(new URL('../server/email.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../server/email.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const H = 'Eve & <img src=x onerror=alert(1)><a href="https://evil.test">click</a>';
 
 // The helpers are private to the module (which opens the database when
@@ -23,10 +23,10 @@ const fnSrc = (name) => {
   const end = src.indexOf('\n}\n', at);
   return src.slice(at, end + 2);
 };
-const helpers = ['_escapeHtml', 'greeting', 'ctaButton', 'fallbackUrl', '_sectionHeader']
+const helpers = ['_escapeHtml', 'greeting', 'ctaButton', 'fallbackUrl', '_sectionHeader', 'emailWrapper', 'persianEmail']
   .map(fnSrc).filter(Boolean).join('\n');
 const FONT = (src.match(/const _FONT = `[^`]*`;/) || [''])[0];
-const h = new Function(`${FONT}\n${helpers}\nreturn { greeting, ctaButton, fallbackUrl, _escapeHtml };`)();
+const h = new Function(`${FONT}\n${helpers}\nreturn { greeting, ctaButton, fallbackUrl, _escapeHtml, persianEmail };`)();
 
 const noMarkup = (html) => {
   assert.doesNotMatch(html, /<img src=x/);
@@ -51,7 +51,9 @@ test('links and button labels are escaped too', () => {
 test('the inviter name is escaped wherever it appears in the HTML', () => {
   const invite = fnSrc('sendInvite');
   assert.match(invite, /_escapeHtml\(inviterName\)/);
-  assert.doesNotMatch(invite.replace(/text: [^\n]*/, ''), /\$\{inviterName\}/, 'no raw ${inviterName} outside the plain-text part');
+  assert.match(invite, /\.\.\.persianEmail\(origin, \{/);
+  const englishHtml = invite.slice(invite.indexOf('  const sender'));
+  assert.doesNotMatch(englishHtml.replace(/text: [^\n]*/, ''), /\$\{inviterName\}/, 'no raw ${inviterName} outside the plain-text part');
 });
 
 test('the old raw spots are gone', () => {
@@ -71,4 +73,19 @@ test('a shared food or meal: names escaped in the HTML, as typed in the text', (
 test('weekly summary rows escape what they show', () => {
   assert.match(fnSrc('_statRow'), /\$\{_escapeHtml\(value\)\}/);
   assert.match(fnSrc('_statRow'), /_escapeHtml\(unit\)/);
+});
+
+test('the Persian email escapes dynamic content and sets document direction', () => {
+  const message = h.persianEmail('https://nutrition.example', {
+    title: 'اشتراک‌گذاری غذا',
+    name: H,
+    paragraphs: ['نام غذا: ' + H],
+    url: 'https://nutrition.example/#/foods?x=1&y=2',
+    action: 'مشاهدهٔ غذا',
+  });
+  noMarkup(message.html);
+  assert.match(message.html, /<html lang="fa" dir="rtl">/);
+  assert.match(message.html, /x=1&amp;y=2/);
+  assert.match(message.html, /نام غذا: Eve &amp; &lt;img/);
+  assert.ok(message.text.includes(H), 'plain text retains the original name');
 });

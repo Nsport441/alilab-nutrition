@@ -33,8 +33,8 @@
 <div class="login-page">
   <div class="login-card card">
     <div class="login-logo">
-      <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt="AliLab Nutrition" class="logo-img" />
-      <h1 class="login-title">{$_('forgot_password.title')}</h1>
+      <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt={$_('brand.name')} class="logo-img alilab-symbol" />
+      <h1 class="login-title alilab-wordmark">{$_('forgot_password.title')}</h1>
     </div>
 
     {#if sent}

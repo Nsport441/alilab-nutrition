@@ -1018,8 +1018,9 @@ async function _fullSync(silent, forceCheck, showFailureBanner, signal, gen) {
     }));
     // Notify on sync failure
     try {
-      const { notify } = await import('./notifications.js');
-      await notify('notifSyncFailures', 'Sync Failed', e.message || 'Could not sync with server');
+      const { notifyLocalized } = await import('./notifications.js');
+      const detail = e?.message || '';
+      await notifyLocalized('notifSyncFailures', 'sync', { detail, hasDetail: detail ? 'yes' : 'no' });
     } catch {}
     return { ok: false, reason: 'error', error: e?.message || null };
   } finally {

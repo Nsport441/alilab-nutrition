@@ -17,7 +17,7 @@ import test from 'node:test';
 
 process.env.DB_PATH = join(mkdtempSync(join(tmpdir(), 'public-url-')), 'test.db');
 const { createPublicUrl, requestOrigin } = await import('../server/lib/public-url.js');
-const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 const mem = () => { const m = new Map(); return { get: (k) => m.get(k) ?? null, set: (k, v) => m.set(k, v), m }; };
 const req = (host, { proto = 'http', browser = true, admin = false, xfh = true } = {}) => ({

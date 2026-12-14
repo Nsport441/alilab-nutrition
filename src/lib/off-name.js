@@ -59,6 +59,12 @@ function _ladder(p, field, lang, main, userChoseLang) {
  * @param {object} p     an OFF product (v3 product, search hit or mirror row)
  * @param {string} lang  the user's OFF language, a two-letter code
  */
+export function resolveOffLanguage(preference, interfaceLanguage) {
+  const code = typeof preference === 'string' ? preference.trim().toLowerCase().split(/[-_]/)[0] : '';
+  if (LANG_SUFFIX.test(code)) return code;
+  return /^fa(?:[-_]|$)/i.test(interfaceLanguage || '') ? 'fa' : 'en';
+}
+
 export function offProductName(p, lang) {
   if (!p || typeof p !== 'object') return '';
   const want = String(lang || '').toLowerCase();

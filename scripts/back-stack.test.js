@@ -3,10 +3,13 @@
  * sheet like Body Stats open it did nothing visible. Open sheets, dialogs and
  * overlays now register with back-stack.js and back closes the newest first.
  */
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+
+const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 import { onBack, handleBack, backStackDepth, closeOnBack } from '../src/lib/back-stack.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -95,12 +98,12 @@ test('every modal overlay in the app is registered', () => {
   // backdrop, whose panel carries the role.
   // Inner panels of an already-registered backdrop carry the role too.
   const innerPanels = [['components/ui/Sheet.svelte', 'sheet-panel'], ['components/ui/Dialog.svelte', 'dialog-box']];
-  const files = walk(new URL('../src/', import.meta.url).pathname).filter((f) => f.endsWith('.svelte'));
+  const files = walk(SRC).filter((f) => f.endsWith('.svelte'));
   const missing = [];
   let checked = 0;
   for (const f of files) {
     const s = readFileSync(f, 'utf8');
-    const rel = f.split('/src/')[1];
+    const rel = relative(SRC, f).split(sep).join('/');
     for (let at = s.indexOf('aria-modal="true"'); at >= 0; at = s.indexOf('aria-modal="true"', at + 1)) {
       const tag = tagAt(s, s.lastIndexOf('<', at));
       if (innerPanels.some(([file, cls]) => rel === file && tag.includes(cls))) continue;
@@ -121,12 +124,12 @@ test('every hand-built backdrop and overlay is registered too', () => {
     ['routes/Foods.svelte', 'scan-lookup-overlay'],                  // a "looking up" note that takes no taps
     ['components/foods/BarcodeScanner.svelte', 'scanner-backdrop'],  // the browser scanner, never on Android
   ]);
-  const files = walk(new URL('../src/', import.meta.url).pathname).filter((f) => f.endsWith('.svelte'));
+  const files = walk(SRC).filter((f) => f.endsWith('.svelte'));
   const missing = [];
   let checked = 0;
   for (const f of files) {
     const s = readFileSync(f, 'utf8');
-    const rel = f.split('/src/')[1];
+    const rel = relative(SRC, f).split(sep).join('/');
     const markup = s.lastIndexOf('</script>');
     for (const m of s.slice(markup).matchAll(/<(div|aside|section)\b/g)) {
       const tag = tagAt(s, markup + m.index);

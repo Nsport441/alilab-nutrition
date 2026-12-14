@@ -17,7 +17,7 @@ const banner = read('../src/components/UpdateBanner.svelte');
 test('Reload always reloads, waiting worker or not', () => {
   // A button that can silently do nothing is the bug being fixed here.
   assert.match(pwa, /export async function applyPwaUpdate/);
-  assert.match(pwa, /_reloadOnce\(\);\n\}/);
+  assert.match(pwa, /_reloadOnce\(\);\r?\n\}/);
   assert.match(pwa, /setTimeout\(_reloadOnce, \d+\)/);
 });
 

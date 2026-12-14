@@ -18,7 +18,7 @@
   import NutritionFactsBox from '../ui/NutritionFactsBox.svelte';
   import { readBodyStat, LENGTH_KEYS } from '../../lib/body-stats-unit.js';
   import { callAI, callAIProxy, TOOLS, setToolHandler } from '../../lib/aiChat.js';
-  import { aiEnabled, aiEffectivelyEnabled, envLocks, aiKeyVerified, aiAssistantName, aiApiKey, aiProvider, aiModel, aiBaseUrl, goals, mealNames, energyUnit, dateFormat, timeFormat, tempUnit, quickLogEnabled, aiGoalInsights, healthConnectEnabled, smartLogVoiceLang } from '../../stores/settings.js';
+  import { aiEnabled, aiEffectivelyEnabled, envLocks, aiKeyVerified, aiAssistantName, aiApiKey, aiProvider, aiModel, aiBaseUrl, goals, mealNames, energyUnit, dateFormat, timeFormat, tempUnit, quickLogEnabled, aiGoalInsights, healthConnectEnabled, smartLogVoiceLang, language } from '../../stores/settings.js';
 
   // Resolve the configured voice-input language. Shared with SmartLogModal:
   // 'auto' (default) means use device locale; explicit BCP-47 tags override.
@@ -26,7 +26,7 @@
   function _resolveVoiceLang() {
     const v = smartLogVoiceLang.get();
     if (v && v !== 'auto') return v;
-    return navigator.language || 'en-US';
+    return language.get() === 'fa' ? 'fa-IR' : navigator.language || 'en-US';
   }
   import { currentUser } from '../../stores/auth.js';
   import SmartLogModal from '../diary/SmartLogModal.svelte';
@@ -1782,7 +1782,9 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
 
     try {
       const ctx          = await buildContext();
-      const systemPrompt = buildSystemPrompt(ctx);
+      const systemPrompt = buildSystemPrompt(ctx) + (language.get() === 'fa'
+        ? '\nRespond in Persian by default. Follow the user’s language if they explicitly request another language.'
+        : '');
       // Build API messages — include image in the last user message if present
       const apiMessages  = messages
         .map(m => ({ role: m.role, content: m.content }))
@@ -2076,9 +2078,9 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
       style={fabPos ? `left:${fabPos.x + 30}px; top:${fabPos.y - 44}px; right:auto; transform:translateX(-50%);` : ''}
     >
       {#if cancelPreview}
-        ✕ Release to cancel
+        {$_('ui_copy.components_ai_trace.release_to_cancel')}
       {:else}
-        ● Listening… release to log
+        {$_('ui_copy.components_ai_trace.listening_release_to_log')}
       {/if}
     </div>
   {/if}
@@ -2112,7 +2114,7 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
           </div>
           <div>
             <div class="ai-header-name">{assistantName}</div>
-            <div class="ai-header-sub">Your AI Health & Nutrition Coach</div>
+            <div class="ai-header-sub">{$_('ui_copy.components_ai_trace.your_ai_health_nutrition_coach')}</div>
           </div>
         </div>
         <div class="ai-header-actions">
@@ -2151,19 +2153,19 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
               <TraceFace size={48} />
             </div>
             <p class="ai-welcome-name">Hi, I'm {assistantName}!</p>
-            <p class="ai-welcome-desc">Ask me anything — nutrition, sleep, activity, recovery, hydration, body composition. I have access to all your data from today.</p>
+            <p class="ai-welcome-desc">{$_('ui_copy.components_ai_trace.ask_me_anything_nutrition_sleep_activity_recovery')}</p>
             <div class="ai-quick-chips">
               <button class="ai-chip" on:click={() => quickAsk("How am I doing today?")}>
-                How am I doing today?
+                {$_('ui_copy.components_ai_trace.how_am_i_doing_today')}
               </button>
               <button class="ai-chip" on:click={() => quickAsk("What should I eat for my next meal?")}>
-                Meal suggestion
+                {$_('ui_copy.components_ai_trace.meal_suggestion')}
               </button>
               <button class="ai-chip" on:click={() => quickAsk("How was my sleep and recovery?")}>
-                Sleep & recovery
+                {$_('ui_copy.components_ai_trace.sleep_recovery')}
               </button>
               <button class="ai-chip" on:click={() => quickAsk("Am I on track with my goals?")}>
-                Goal progress
+                {$_('ui_copy.components_ai_trace.goal_progress')}
               </button>
             </div>
           </div>
@@ -2186,7 +2188,7 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
               {/if}
               <div class="ai-msg-body">
                 {#if msg.image}
-                  <img src={msg.image} alt="Attached" class="ai-msg-image" />
+                  <img src={msg.image} alt={$_('ui_copy.components_ai_trace.attached')} class="ai-msg-image" />
                 {/if}
                 <div class="ai-bubble">{msg.content}</div>
                 {#if msg.time}
@@ -2228,7 +2230,7 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
                     forceShowAll={true} />
                   <div class="proposal-meal-picker">
                     <label>
-                      Meal
+                      {$_('ui_copy.components_ai_trace.meal')}
                       <select bind:value={_pendingProposal.meal}>
                         {#each (mealNames.get() || ['Breakfast','Lunch','Dinner','Snacks']) as mn, mi}
                           <option value={mi}>{mn}</option>
@@ -2238,17 +2240,17 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
                   </div>
                   <div class="proposal-actions">
                     <button class="btn btn-secondary btn-sm" on:click={_discardProposal}>
-                      Discard
+                      {$_('food_editor.draft_discard')}
                     </button>
                     <button class="btn btn-primary btn-sm" on:click={_commitProposal}>
                       <span class="material-symbols-rounded" style="font-size:16px">add</span>
-                      Add to Diary
+                      {$_('diary.activity.add_to_diary')}
                     </button>
                   </div>
                 {:else}
                   <div class="proposal-committed">
                     <span class="material-symbols-rounded" style="font-size:18px;color:var(--accent)">check_circle</span>
-                    Logged {_proposalCommittedKcal} kcal to {(mealNames.get() || ['Breakfast','Lunch','Dinner','Snacks'])[_pendingProposal.meal] || 'meal'}
+                    {$_('statistics_page.summary.logged')} {_proposalCommittedKcal} {$_('ui_copy.components_ai_trace.kcal_to')} {(mealNames.get() || ['Breakfast','Lunch','Dinner','Snacks'])[_pendingProposal.meal] || 'meal'}
                   </div>
                 {/if}
               </div>
@@ -2270,7 +2272,7 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
                       {_pendingFoodProposal.name}{#if _pendingFoodProposal.brand} <span class="proposal-brand">— {_pendingFoodProposal.brand}</span>{/if}
                     </div>
                     <div class="proposal-serving">
-                      Per {_pendingFoodProposal.portion} {_pendingFoodProposal.unit}
+                      {$_('ui_copy.components_ai_trace.per')} {_pendingFoodProposal.portion} {_pendingFoodProposal.unit}
                     </div>
                   </div>
                   <NutritionFactsBox
@@ -2290,25 +2292,25 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
                   </div>
                   <div class="proposal-actions proposal-actions-wide">
                     <button class="btn btn-secondary btn-sm" on:click={_discardFoodProposal}>
-                      Discard
+                      {$_('food_editor.draft_discard')}
                     </button>
                     <button class="btn btn-secondary btn-sm" on:click={_commitFoodCatalogOnly}>
                       <span class="material-symbols-rounded" style="font-size:16px">bookmark_add</span>
-                      Save to Foods
+                      {$_('ui_copy.components_ai_trace.save_to_foods')}
                     </button>
                     <button class="btn btn-primary btn-sm" on:click={_commitFoodAndLog}
                       disabled={_foodProposalCommittedMealIdx == null}>
                       <span class="material-symbols-rounded" style="font-size:16px">add</span>
-                      Save & Add to Diary
+                      {$_('ui_copy.components_ai_trace.save_add_to_diary')}
                     </button>
                   </div>
                 {:else}
                   <div class="proposal-committed">
                     <span class="material-symbols-rounded" style="font-size:18px;color:var(--accent)">check_circle</span>
                     {#if _foodProposalCommittedKind === 'logged'}
-                      Saved {_pendingFoodProposal.name} to your foods + logged to {(mealNames.get() || ['Breakfast','Lunch','Dinner','Snacks'])[_foodProposalCommittedMealIdx] || 'meal'}
+                      {$_('food_editor.saved')} {_pendingFoodProposal.name} {$_('ui_copy.components_ai_trace.to_your_foods_logged_to')} {(mealNames.get() || ['Breakfast','Lunch','Dinner','Snacks'])[_foodProposalCommittedMealIdx] || 'meal'}
                     {:else}
-                      Saved {_pendingFoodProposal.name} to your food catalog
+                      {$_('food_editor.saved')} {_pendingFoodProposal.name} {$_('ui_copy.components_ai_trace.to_your_food_catalog')}
                     {/if}
                   </div>
                 {/if}
@@ -2342,7 +2344,7 @@ Diary logging streak: ${ctx.streakText || '(unknown)'}`
       <!-- Input bar -->
       {#if attachedImage}
         <div class="ai-image-preview">
-          <img src={attachedImage.preview} alt="Attached" />
+          <img src={attachedImage.preview} alt={$_('ui_copy.components_ai_trace.attached')} />
           <button class="ai-image-remove" on:click={_removeImage}>
             <span class="material-symbols-rounded" style="font-size:16px">close</span>
           </button>

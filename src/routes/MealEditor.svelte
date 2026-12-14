@@ -944,7 +944,7 @@
     <div class="readonly-banner">
       <span class="material-symbols-rounded">lock</span>
       <div>
-        <div class="readonly-title">Shared by {meal._shared_by} — read only</div>
+        <div class="readonly-title">{$_('ui_copy.routes_meal_editor.shared_by')} {meal._shared_by} {$_('ui_copy.routes_meal_editor.read_only')}</div>
         <div class="readonly-sub">{isRecipe ? $_('meal_editor_deep.readonly_recipe') : $_('meal_editor_deep.readonly_meal')}</div>
       </div>
     </div>
@@ -974,14 +974,14 @@
       <div class="editor-card-title">{$_('meal_editor.card_photo')}</div>
       <div class="photo-preview-wrap">
         {#if photoPreviewUrl}
-          <img src={photoPreviewUrl} alt="food" class="photo-preview-img" />
+          <img src={photoPreviewUrl} alt={$_('ui_copy.routes_meal_editor.food')} class="photo-preview-img" />
           <!-- × in the top-right corner replaces the separate trash
                button in the actions row — matches the FoodEditor
                pattern so the two editors clear photos the same way. -->
           <button class="photo-remove-btn btn-icon"
             on:click={() => photoPreviewUrl = ''}
-            aria-label="Remove photo"
-            title="Remove photo">
+            aria-label={$_('ui_copy.routes_meal_editor.remove_photo')}
+            title={$_('ui_copy.routes_meal_editor.remove_photo')}>
             <span class="material-symbols-rounded" style="font-size:18px">close</span>
           </button>
         {:else}
@@ -993,11 +993,11 @@
       <div class="photo-actions">
         <button class="btn btn-ghost photo-btn" on:click={openCamera}>
           <span class="material-symbols-rounded" style="font-size:18px">camera_alt</span>
-          Camera
+          {$_('attach_image.camera')}
         </button>
         <label class="btn btn-ghost photo-btn" style="cursor:pointer">
           <span class="material-symbols-rounded" style="font-size:18px">photo_library</span>
-          Upload
+          {$_('ui_copy.routes_meal_editor.upload')}
           <input type="file" accept="image/*" style="display:none" on:change={handleFileChange} />
         </label>
         <button class="btn btn-ghost photo-btn" on:click={() => { showUrlInput = !showUrlInput; photoUrl = ''; }}>
@@ -1009,14 +1009,14 @@
         <div class="photo-url-row">
           <input class="input photo-url-input" placeholder="https://..." bind:value={photoUrl}
             on:keydown={e => e.key === 'Enter' && applyPhotoUrl()} />
-          <button class="btn btn-primary" on:click={applyPhotoUrl}>Get</button>
+          <button class="btn btn-primary" on:click={applyPhotoUrl}>{$_('ui_copy.routes_meal_editor.get')}</button>
         </div>
       {/if}
     </div>
 
     <!-- Name -->
     <div class="card editor-card">
-      <div class="editor-card-title">Name *</div>
+      <div class="editor-card-title">{$_('settings_api_tokens.form.name')}</div>
       <input class="input" placeholder={isRecipe ? $_('meal_editor.recipe_name_placeholder') : $_('meal_editor.meal_name_placeholder')} bind:value={meal.name} />
     </div>
 
@@ -1033,7 +1033,7 @@
             </span>
             {#if meal.source_url}
               <a class="ct-source-link" href={meal.source_url} target="_blank" rel="noopener noreferrer">
-                Open original
+                {$_('ui_copy.routes_meal_editor.open_original')}
                 <span class="material-symbols-rounded">open_in_new</span>
               </a>
             {/if}
@@ -1157,20 +1157,20 @@
           {#if meal.items.length > 0}
             {@const _hdrEnergy = Nutrition.displayEnergy(totals.calories || 0, $energyUnit)}
             <span style="font-weight:400;color:var(--accent)">
-              — {_hdrEnergy.value.toLocaleString()} {_hdrEnergy.unit} total
+              — {_hdrEnergy.value.toLocaleString()} {_hdrEnergy.unit} {$_('ui_copy.routes_meal_editor.total')}
             </span>
           {/if}
         </div>
         <button class="btn btn-ghost" style="font-size:13px;height:32px;padding:0 12px"
           on:click={openPicker}>
-          + Add
+          {$_('ui_copy.routes_meal_editor.add')}
         </button>
       </div>
 
       {#if meal.items.length === 0}
         <div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 0;opacity:0.5">
           <span class="material-symbols-rounded" style="font-size:32px">restaurant</span>
-          <span class="text-3 text-sm">No ingredients yet. Tap + to add.</span>
+          <span class="text-3 text-sm">{$_('ui_copy.routes_meal_editor.no_ingredients_yet_tap_to_add')}</span>
         </div>
       {:else}
         <div class="ingredient-list"
@@ -1201,11 +1201,11 @@
               </div>
               <span class="text-3 text-sm">{_ingEnergy.value.toLocaleString()} {_ingEnergy.unit}</span>
               <button class="btn-icon btn-sm" on:click={() => openEditIngredient(i)}
-                style="color:var(--text-3)" title="Edit ingredient">
+                style="color:var(--text-3)" title={$_('ui_copy.routes_meal_editor.edit_ingredient')}>
                 <span class="material-symbols-rounded" style="font-size:18px">edit</span>
               </button>
               <button class="btn-icon btn-sm" on:click={() => removeIngredient(i)}
-                style="color:var(--text-3)" title="Remove ingredient">
+                style="color:var(--text-3)" title={$_('diary.edit_item.remove_ingredient')}>
                 <span class="material-symbols-rounded" style="font-size:18px">remove_circle</span>
               </button>
             </div>
@@ -1254,8 +1254,8 @@
         <span class="material-symbols-rounded">arrow_back</span>
       </button>
       {#if selectedIngredients.size > 0}
-        <span class="picker-count-title">{selectedIngredients.size} selected</span>
-        <button class="btn-icon accent" on:click={confirmMultiIngredientAdd} aria-label="Add selected" title="Add selected"
+        <span class="picker-count-title">{selectedIngredients.size} {$_('ui_copy.routes_meal_editor.selected')}</span>
+        <button class="btn-icon accent" on:click={confirmMultiIngredientAdd} aria-label={$_('ui_copy.routes_meal_editor.add_selected')} title={$_('ui_copy.routes_meal_editor.add_selected')}
           disabled={_pickerSavingPick}>
           <span class="material-symbols-rounded">check</span>
         </button>
@@ -1292,15 +1292,15 @@
       {:else if pickerFiltered.length === 0}
         <div class="picker-empty">
           {#if _isExternalSearch && !pickerSearch}
-            Type to search {_pickerSource === 'off' ? 'Open Food Facts' : _pickerSource === 'usda' ? 'USDA' : 'Mealie'}.
+            {$_('ui_copy.routes_meal_editor.type_to_search')} {_pickerSource === 'off' ? 'Open Food Facts' : _pickerSource === 'usda' ? 'USDA' : 'Mealie'}.
           {:else if _isExternalSearch}
-            No {_pickerSource === 'off' ? 'OFF' : _pickerSource === 'usda' ? 'USDA' : 'Mealie'} results for "{pickerSearch}".
+            No {_pickerSource === 'off' ? 'OFF' : _pickerSource === 'usda' ? 'USDA' : 'Mealie'} {$_('ui_copy.routes_meal_editor.results_for')}{pickerSearch}".
           {:else if _pickerSource === 'shared'}
-            No foods shared with you yet.
+            {$_('ui_copy.routes_meal_editor.no_foods_shared_with_you_yet')}
           {:else if pickerSearch}
-            No results found
+            {$_('ui_copy.routes_meal_editor.no_results_found')}
           {:else}
-            No items yet. Add some in the Foods tab first.
+            {$_('ui_copy.routes_meal_editor.no_items_yet_add_some_in_the')}
           {/if}
         </div>
       {:else}
@@ -1308,7 +1308,7 @@
           {@const _sel = selectedIngredients.has(food)}
           {@const _pickEnergy = Nutrition.displayEnergy(food.nutrition?.calories || 0, $energyUnit)}
           <div class="picker-item-row" class:picker-item-selected={_sel}>
-            <button class="picker-select-btn" on:click={() => toggleIngredient(food)} aria-label="Select"
+            <button class="picker-select-btn" on:click={() => toggleIngredient(food)} aria-label={$_('ui_copy.routes_meal_editor.select')}
               disabled={_pickerSavingPick}>
               <span class="material-symbols-rounded picker-check" class:picker-check-on={_sel}>
                 {_sel ? 'check_circle' : 'radio_button_unchecked'}
@@ -1393,14 +1393,14 @@
             <UnitPicker bind:value={item.unit} />
           </div>
           <div style="width:60px">
-            <label class="form-label" style="font-size:11px;color:var(--text-3);display:block;margin-bottom:5px">Qty</label>
+            <label class="form-label" style="font-size:11px;color:var(--text-3);display:block;margin-bottom:5px">{$_('ui_copy.routes_meal_editor.qty')}</label>
             <input class="input" type="text" inputmode="decimal" use:decimalInput bind:value={item.qty} style="width:100%;font-size:16px" />
           </div>
         </div>
       </div>
     {/each}
     <button class="btn btn-primary w-full" on:click={confirmMultiPortion}>
-      Add {multiPortionItems.length} Ingredient{multiPortionItems.length > 1 ? 's' : ''}
+      {$_('regional_display.add_ingredients', { values: { count: multiPortionItems.length } })}
     </button>
   </div>
 </Sheet>
@@ -1411,7 +1411,7 @@
     <div class="cam-popup">
       <div class="cam-header">
         <span class="cam-title">{$_('meal_editor_deep.take_photo')}</span>
-        <button class="btn-icon" on:click={closeCamera} title="Close camera">
+        <button class="btn-icon" on:click={closeCamera} title={$_('ui_copy.routes_meal_editor.close_camera')}>
           <span class="material-symbols-rounded">close</span>
         </button>
       </div>
@@ -1420,7 +1420,7 @@
       <div class="cam-footer">
         <button class="btn btn-primary cam-capture-btn" on:click={capturePhoto}>
           <span class="material-symbols-rounded">camera_alt</span>
-          Capture
+          {$_('ui_copy.routes_meal_editor.capture')}
         </button>
       </div>
     </div>

@@ -2,6 +2,39 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const installManifest = {
+  lang: 'en',
+  dir: 'ltr',
+  name: 'AliLab Nutrition',
+  short_name: 'AliLab Nutri',
+  description: 'AliLab Nutrition — personal nutrition tracking, based on NutriTrace',
+  theme_color: '#071C39',
+  background_color: '#071C39',
+  display: 'standalone',
+  orientation: 'portrait-primary',
+  // Relative URLs — browsers resolve them against the manifest's own
+  // location. This makes PWA install work whether the app is mounted
+  // at root (`/`) or at a subpath (`/nutritrace/`) without rebuilding.
+  // The start URL also supplies the install identity for both languages.
+  start_url: './',
+  scope: './',
+  icons: [
+    { src: 'icons/alilab-nutrition-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: 'icons/alilab-nutrition-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: 'icons/alilab-nutrition-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+    { src: 'icons/alilab-nutrition-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+  ]
+};
+
+const persianManifest = {
+  ...installManifest,
+  lang: 'fa',
+  dir: 'rtl',
+  name: 'تغذیهٔ علی‌لب',
+  short_name: 'تغذیهٔ علی‌لب',
+  description: 'ثبت و پایش تغذیهٔ شخصی با تغذیهٔ علی‌لب',
+};
+
 export default defineConfig({
   // Use relative asset URLs so the bundle works regardless of the path the
   // server is mounted at. Combined with server-side BASE_URL support, this
@@ -29,6 +62,12 @@ export default defineConfig({
   // The build is identical for web and native; platform branching happens at runtime via platform.js
   plugins: [
     svelte(),
+    {
+      name: 'alilab-persian-manifest',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'manifest-fa.webmanifest', source: JSON.stringify(persianManifest) });
+      },
+    },
     VitePWA({
       // 'prompt' downloads new bundles but WAITS for the app to
       // call updateSW(true) before activating. That's what lets us
@@ -36,6 +75,7 @@ export default defineConfig({
       // under the user with no warning. See src/lib/pwa-update.js
       // for the Svelte-side bridge.
       registerType: 'prompt',
+      includeAssets: ['icons/alilab-nutrition-192.png', 'icons/alilab-nutrition-512.png'],
       workbox: {
         // Precache the whole app shell, not just the fallback page. Without
         // this a reload with no connection loaded index.html and then failed
@@ -43,9 +83,8 @@ export default defineConfig({
         // exactly when offline mode was supposed to carry it (#211).
         globPatterns: ['**/*.{js,mjs,css,html,woff2,woff,ttf,png,svg,ico,webmanifest}'],
         // The barcode scanner libraries are left out: scanning is only useful
-        // with a connection anyway. So are the install icons, which the browser
-        // fetches from the manifest. The icon font stays, or every button in the
-        // app would read as a word offline.
+        // with a connection anyway. The brand icons are added separately so the
+        // offline screen and installed app keep their logo.
         globIgnores: ['vendor/**', 'icons/**', '**/*.map'],
         // Chart, zip and emoji chunks are over the 2 MiB default.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
@@ -102,26 +141,7 @@ export default defineConfig({
           }
         ]
       },
-      manifest: {
-        name: 'AliLab Nutrition',
-        short_name: 'AliLab Nutri',
-        description: 'AliLab Nutrition — personal nutrition tracking, based on NutriTrace',
-        theme_color: '#0A0B0F',
-        background_color: '#0A0B0F',
-        display: 'standalone',
-        orientation: 'portrait-primary',
-        // Relative URLs — browsers resolve them against the manifest's own
-        // location. This makes PWA install work whether the app is mounted
-        // at root (`/`) or at a subpath (`/nutritrace/`) without rebuilding.
-        start_url: './',
-        scope: './',
-        icons: [
-          { src: 'icons/alilab-nutrition-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icons/alilab-nutrition-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icons/alilab-nutrition-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-          { src: 'icons/alilab-nutrition-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-        ]
-      }
+      manifest: installManifest
     })
   ]
 });

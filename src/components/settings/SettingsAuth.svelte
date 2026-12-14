@@ -418,7 +418,7 @@
           <div class="oidc-test-result" class:ok={oidcTestResult.ok}>
             {#if oidcTestResult.ok}
               <strong>{$_('settings_auth.providers.discovery_ok')}</strong>
-              <div class="text-3 text-sm">issuer: {oidcTestResult.issuer}</div>
+              <div class="text-3 text-sm">{$_('ui_copy.components_settings_settings_auth.issuer')} {oidcTestResult.issuer}</div>
               <div class="text-3 text-sm">authorization_endpoint: {oidcTestResult.authorization_endpoint || '—'}</div>
               <div class="text-3 text-sm">token_endpoint: {oidcTestResult.token_endpoint || '—'}</div>
               <div class="text-3 text-sm">end_session_endpoint: {oidcTestResult.end_session_endpoint || '—'}</div>

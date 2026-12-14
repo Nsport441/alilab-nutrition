@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_channel">AliLab Nutrition Reminders</string>
+    <string name="reminder_channel_description">Meal, water, and weigh-in reminders</string>
+    <string name="reminder_meal_title">🍽️ Meal Reminder</string>
+    <string name="reminder_meal_body">Time to log your %1$s!</string>
+    <string name="reminder_breakfast">Breakfast</string>
+    <string name="reminder_lunch">Lunch</string>
+    <string name="reminder_dinner">Dinner</string>
+    <string name="reminder_snacks">Snacks</string>
+    <string name="reminder_meal">meal</string>
+    <string name="reminder_water_title">💧 Hydration Reminder</string>
+    <string name="reminder_water_body">Time to drink some water! Stay hydrated.</string>
+    <string name="reminder_weight_title">⚖️ Weigh-in Reminder</string>
+    <string name="reminder_weight_body">Time to step on the scale!</string>
+    <string name="reminder_sleep_title">🌙 Bedtime Reminder</string>
+    <string name="reminder_sleep_body">Aim for %1$.1fh tonight — time to wind down.</string>
+    <string name="reminder_sleep_less">You slept %1$.1fh last night — prioritize an earlier bedtime tonight.</string>
+    <string name="reminder_sleep_met">Great %1$.1fh last night — keep it up with another %2$.1fh tonight.</string>
+    <string name="reminder_wind_down_title">🌙 Wind Down</string>
+    <string name="reminder_wind_down_body">Bedtime in %1$d min — start winding down. %2$s</string>
+    <string name="reminder_close_today">Close today</string>
+</resources>

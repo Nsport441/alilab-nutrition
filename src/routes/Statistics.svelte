@@ -1,8 +1,11 @@
 <script>
+  import { formatDiaryDate } from '../lib/regional-format.js';
+  import { statisticsCalendarRange, statisticsCsv, statisticsMetricLabel, statisticsTimelineMonths } from '../lib/statistics-format.js';
+  import DatePicker from '../components/ui/DatePicker.svelte';
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, onDestroy } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
   import { push } from 'svelte-spa-router';
   import { portal } from '../lib/portal.js';
   import { dragScroll } from '../lib/drag-scroll.js';
@@ -16,7 +19,7 @@
   import { goals, energyUnit, weightUnit, lengthUnit, statsChartType, statsYZero,
            statsAvgLine, statsGoalLine, statsTrendLine, statsIncludeToday, statsShowEmptyDays,
            statsMetricOrder, statsHiddenMetrics,
-           hiddenBodyStats, dateFormat, pageBanners, bannerStyle,
+           hiddenBodyStats, dateFormat, pageBanners, bannerStyle, accentColor, appearance,
            fitbitEnabled, garminEnabled, withingsEnabled, googleHealthEnabled, healthConnectEnabled, fitbitFamilyEnabled, wellnessMetrics,
            calorieGoalMode,
            fastingEnabled,
@@ -37,6 +40,10 @@
       }
     });
   }
+
+  $: calendar = $dateFormat === 'persian' ? 'persian' : 'gregory';
+  $: number = new Intl.NumberFormat($locale || 'en');
+  $: shortDate = new Intl.DateTimeFormat($locale || 'en', { calendar, month: 'short', day: 'numeric' });
 
   let canvasEl;
   let chart = null;
@@ -186,13 +193,13 @@
   }
 
   const RANGES = [
-    { value: '7',   label: '1W'  },
-    { value: '14',  label: '2W'  },
-    { value: '30',  label: '1M'  },
-    { value: '90',  label: '3M'  },
-    { value: '180', label: '6M'  },
-    { value: '365', label: '1Y'  },
-    { value: 'all', label: 'All' },
+    { value: '7', labelKey: 'statistics_display.ranges.r7' },
+    { value: '14', labelKey: 'statistics_display.ranges.r14' },
+    { value: '30', labelKey: 'statistics_display.ranges.r30' },
+    { value: '90', labelKey: 'statistics_display.ranges.r90' },
+    { value: '180', labelKey: 'statistics_display.ranges.r180' },
+    { value: '365', labelKey: 'statistics_display.ranges.r365' },
+    { value: 'all', labelKey: 'statistics_display.ranges.rall' },
   ];
 
   async function loadData() {
@@ -446,7 +453,6 @@
     }
 
     loading = false;
-    renderChart();
   }
 
   function linearRegression(pts) {
@@ -468,7 +474,9 @@
     const isDark      = document.documentElement.getAttribute('data-theme') !== 'light';
     const gridColor   = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
     const textColor   = isDark ? 'rgba(240,242,248,0.55)' : 'rgba(13,15,20,0.55)';
-    const accentColor = isDark ? '#4FFFB0' : '#00C47A';
+    const tokens = getComputedStyle(document.documentElement);
+    const chartAccent = tokens.getPropertyValue('--accent').trim();
+    const chartFill = tokens.getPropertyValue('--accent-dim').trim();
 
     const isBar = $statsChartType === 'bar';
     // statsShowEmptyDays controls whether dates without a logged value stay
@@ -480,20 +488,15 @@
     const displayData = $statsShowEmptyDays
       ? data
       : data.filter(d => Number.isFinite(d.val));
-    const labels = displayData.map(d => {
-      const dt = new Date(d.date + 'T12:00:00');
-      return dt.toLocaleDateString(undefined, { month:'short', day:'numeric' });
-    });
+    const labels = displayData.map(d => shortDate.format(new Date(d.date + 'T12:00:00')));
     const values = displayData.map(d => d.val);
     const datasets = [{
       label: getMetricLabel(),
       data: values,
-      borderColor: accentColor,
-      backgroundColor: isBar
-        ? (isDark ? 'rgba(79,255,176,0.7)' : 'rgba(0,196,122,0.7)')
-        : (isDark ? 'rgba(79,255,176,0.08)' : 'rgba(0,196,122,0.08)'),
+      borderColor: chartAccent,
+      backgroundColor: isBar ? chartAccent : chartFill,
       borderWidth: isBar ? 0 : 2.5,
-      pointBackgroundColor: accentColor,
+      pointBackgroundColor: chartAccent,
       pointRadius: displayData.length > 60 ? 0 : (isBar ? 0 : 3),
       pointHoverRadius: isBar ? 0 : 5,
       tension: 0.35,
@@ -505,7 +508,7 @@
     if ($statsAvgLine && summary) {
       datasets.push({
         type: 'line',
-        label: 'Average',
+        label: $_('statistics_page.summary.average'),
         data: displayData.map(() => summary.avg),
         borderColor: isDark ? 'rgba(255,193,7,0.7)' : 'rgba(217,119,6,0.7)',
         borderWidth: 1.5,
@@ -544,7 +547,7 @@
       const isAdaptiveOrDynamic = metric === 'calories' && ($calorieGoalMode === 'dynamic' || $calorieGoalMode === 'adaptive');
       datasets.push({
         type: 'line',
-        label: isAdaptiveOrDynamic ? 'Base Goal' : 'Goal',
+        label: $_(isAdaptiveOrDynamic ? 'statistics_display.base_goal' : 'ui_copy.routes_statistics.goal'),
         data: displayData.map(() => _goalVal),
         borderColor: isDark ? 'rgba(129,140,248,0.8)' : 'rgba(99,102,241,0.8)',
         borderWidth: 1.5,
@@ -568,7 +571,7 @@
         });
         datasets.push({
           type: 'line',
-          label: 'Trend',
+          label: $_('ui_copy.routes_statistics.trend'),
           data: trendData,
           borderColor: isDark ? 'rgba(251,146,60,0.8)' : 'rgba(234,88,12,0.8)',
           borderWidth: 2,
@@ -639,10 +642,15 @@
           if (t && t.style) t.style.cursor = activeEls?.length ? 'pointer' : 'default';
         },
         plugins: {
-          legend: { display: datasets.length > 1, labels: { color: textColor, boxHeight: 2, usePointStyle: true } },
+          legend: { display: datasets.length > 1, rtl: $locale === 'fa', labels: { color: textColor, boxHeight: 2, usePointStyle: true } },
           tooltip: {
+            rtl: $locale === 'fa',
             displayColors: datasets.length > 1,
             callbacks: {
+              title: items => {
+                const row = displayData[items[0]?.dataIndex];
+                return row ? formatDiaryDate(row.date, $dateFormat, $locale) : '';
+              },
               // Returning an empty string suppresses the per-dataset line
               // in the tooltip; needed when a series has gaps (skipped
               // days on body-stat metrics where the user didn't weigh in,
@@ -654,7 +662,7 @@
               label: ctx => {
                 const y = ctx.parsed?.y;
                 if (y == null) return '';
-                return `${ctx.dataset.label || ''}: ${y.toLocaleString()} ${getMetricUnit()}`.trim();
+                return `${ctx.dataset.label || ''}: ${number.format(y)} ${getMetricUnit()}`.trim();
               }
             }
           }
@@ -666,7 +674,7 @@
           },
           y: {
             grid: { color: gridColor },
-            ticks: { color: textColor, callback: v => v.toLocaleString() },
+            ticks: { color: textColor, callback: v => number.format(v) },
             // Force smart-range (auto-fit to data) for body stats + resting
             // vitals where 0 isn't a meaningful baseline; respect the global
             // toggle for nutrients + counted metrics where 0 is valid. See
@@ -694,7 +702,7 @@
     // the raw lowercase metric ID (e.g. "calories" instead of "Calories")
     // in the chart legend and tooltips.
     const m = METRICS.find(x => x.value === metric || x.id === metric);
-    return m ? m.label : metric;
+    return m ? statisticsMetricLabel(metric, m.label, $_) : metric;
   }
 
   function getMetricUnit() {
@@ -743,10 +751,10 @@
       buckets[bucket].push({ ...m, _key: key });
     }
     const groups = [];
-    if (buckets.nutrient.length) groups.push({ label: 'Nutrition', metrics: buckets.nutrient });
-    if (buckets.body.length)     groups.push({ label: 'Body',      metrics: buckets.body });
-    if (buckets.water.length)    groups.push({ label: 'Water',     metrics: buckets.water });
-    if (buckets.wellness.length) groups.push({ label: 'Wellness',  metrics: buckets.wellness });
+    if (buckets.nutrient.length) groups.push({ label: $_('statistics_display.group_nutrition'), metrics: buckets.nutrient });
+    if (buckets.body.length)     groups.push({ label: $_('statistics_display.group_body'), metrics: buckets.body });
+    if (buckets.water.length)    groups.push({ label: $_('settings.water.section'), metrics: buckets.water });
+    if (buckets.wellness.length) groups.push({ label: $_('statistics_display.group_wellness'), metrics: buckets.wellness });
     return groups;
   })();
 
@@ -777,23 +785,7 @@
   // auto-expands on data change so the user still sees rows without a
   // click; older months collapse to header-only entries.
   $: _rangeIsLong = data.length > 60;
-  $: _timelineMonths = (() => {
-    if (!_rangeIsLong) return [];
-    const map = new Map();
-    for (const row of data) {
-      if (!Number.isFinite(row.val)) continue;
-      const key = row.date.slice(0, 7); // YYYY-MM
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(row);
-    }
-    const arr = [...map.entries()].map(([key, entries]) => {
-      const dt = new Date(key + '-01T12:00:00');
-      const label = dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-      return { key, label, count: entries.length, entries: entries.slice().reverse() };
-    });
-    arr.sort((a, b) => b.key.localeCompare(a.key));
-    return arr;
-  })();
+  $: _timelineMonths = _rangeIsLong ? statisticsTimelineMonths(data, $locale, calendar) : [];
   // Seed most-recent expanded when the month list changes and the
   // current expanded set no longer intersects (e.g. metric switched,
   // range moved, first load). Assigning a new Set triggers Svelte
@@ -838,20 +830,16 @@
       .filter(c => METRICS.find(m => (m.value ?? m.id) === c))
       .slice(0, 3);
   })();
-  function _altLabel(key) {
+  function _altLabel(key, translate) {
     const m = METRICS.find(x => (x.value ?? x.id) === key);
-    return m ? m.label : key;
+    return m ? statisticsMetricLabel(key, m.label, translate) : key;
   }
 
   // CSV export (#8). Uses the same rows Chart.js is looking at, not
   // the raw pre-filter set, so what the user sees is what they get.
   function _exportCsv() {
     if (!data.length) return;
-    const lines = ['Date,Value'];
-    for (const row of data) {
-      if (Number.isFinite(row.val)) lines.push(`${row.date},${row.val}`);
-    }
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const blob = new Blob([statisticsCsv(data, $locale)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -883,26 +871,21 @@
   $: { metric; range; customStart; customEnd; $statsIncludeToday; $statsShowEmptyDays; $statsChartType; $statsYZero; $statsAvgLine; $statsGoalLine; $statsTrendLine;
        if (canvasEl) loadData(); }
 
+  $: if (canvasEl && !loading) {
+    data; summary; completedDatesSet; METRICS; $dateFormat; $locale; $_; number; shortDate; _metricUnit; $accentColor; $appearance;
+    renderChart();
+  }
+
   onDestroy(() => { if (chart) chart.destroy(); });
 
   // ── Custom range calendar ──────────────────────────────────────────────────
   let showCalFor   = null; // 'start' | 'end' | null
-  let calYear      = new Date().getFullYear();
-  let calMonth     = new Date().getMonth();
-  let showYearPicker  = false;
-  let showMonthPicker = false;
-
-  $: calFirstDay    = new Date(calYear, calMonth, 1).getDay();
-  $: calDaysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-  $: calMonthName   = new Date(calYear, calMonth, 1).toLocaleDateString(undefined, { month: 'long' });
-  const _yearRange  = Array.from({ length: 22 }, (_, i) => new Date().getFullYear() - 10 + i);
-  const _monthNames = [
-    {idx:0,s:'Jan'},{idx:1,s:'Feb'},{idx:2,s:'Mar'},{idx:3,s:'Apr'},
-    {idx:4,s:'May'},{idx:5,s:'Jun'},{idx:6,s:'Jul'},{idx:7,s:'Aug'},
-    {idx:8,s:'Sep'},{idx:9,s:'Oct'},{idx:10,s:'Nov'},{idx:11,s:'Dec'},
-  ];
-
-  function _todayStr() { return localDateStr(); }
+  function selectCalendarRange(preset) {
+    const { start, end } = statisticsCalendarRange(new Date(), preset, calendar);
+    customStart = start;
+    customEnd = end;
+    showCalFor = null;
+  }
 
   // Tap-to-drill-into-day from History (#64). The current metric drives
   // the destination route — wellness metrics open the Wellness page on
@@ -926,34 +909,9 @@
     }
   }
 
-  function fmtDate(iso) {
-    if (!iso) return 'Pick date';
-    return new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  }
-  function openCal(which) {
-    showCalFor = which; showYearPicker = false; showMonthPicker = false;
-    const d = which === 'start' ? customStart : customEnd;
-    const dt = d ? new Date(d + 'T12:00:00') : new Date();
-    calYear = dt.getFullYear(); calMonth = dt.getMonth();
-  }
-  function calPrevMonth() {
-    showYearPicker = false; showMonthPicker = false;
-    if (calMonth === 0) { calMonth = 11; calYear--; } else calMonth--;
-  }
-  function calNextMonth() {
-    showYearPicker = false; showMonthPicker = false;
-    if (calMonth === 11) { calMonth = 0; calYear++; } else calMonth++;
-  }
-  function isDayDisabled(ds) {
-    if (showCalFor === 'start' && customEnd && ds > customEnd) return true;
-    if (showCalFor === 'end'   && customStart && ds < customStart) return true;
-    if (showCalFor === 'end'   && ds > _todayStr()) return true;
-    return false;
-  }
-  function selectDay(ds) {
-    if (isDayDisabled(ds)) return;
-    if (showCalFor === 'start') customStart = ds;
-    else customEnd = ds;
+  function selectDay(date) {
+    if (showCalFor === 'start') customStart = date;
+    else customEnd = date;
     showCalFor = null;
   }
 </script>
@@ -967,16 +925,16 @@
   <!-- Desktop left rail: grouped metric picker. Hidden on mobile; the
        horizontal metric-scroll below still owns metric selection there. -->
   <aside class="stats-left-rail">
-    <div class="stats-rail-heading">Metrics</div>
-    <input class="stats-rail-search" type="search" placeholder="Filter metrics…" bind:value={_railQuery} />
+    <div class="stats-rail-heading">{$_('ui_copy.routes_statistics.metrics')}</div>
+    <input class="stats-rail-search" type="search" placeholder={$_('ui_copy.routes_statistics.filter_metrics')} bind:value={_railQuery} />
     {#each groupedMetrics as g}
-      {@const _filtered = g.metrics.filter(m => !_railQuery || foldText(m.label).includes(foldText(_railQuery)))}
+      {@const _filtered = g.metrics.filter(m => !_railQuery || [m.label, statisticsMetricLabel(m._key, m.label, $_)].some(label => foldText(label).includes(foldText(_railQuery))))}
       {#if _filtered.length}
         <p class="stats-rail-group">{g.label}</p>
         {#each _filtered as m}
           <button class="stats-rail-metric" class:active={metric === m._key}
             on:click={() => metric = m._key}>
-            {m.label}
+            {statisticsMetricLabel(_metricKey(m), m.label, $_)}
           </button>
         {/each}
       {/if}
@@ -988,7 +946,7 @@
       {#each METRICS as m}
         <button class="pill-btn" class:active={metric === (m.id || m.value)}
           on:click={() => metric = m.id || m.value}>
-          {m.label}
+          {statisticsMetricLabel(_metricKey(m), m.label, $_)}
         </button>
       {/each}
     </div>
@@ -998,14 +956,14 @@
       <div class="range-pills" use:dragScroll>
         {#each RANGES as r}
           <button class="range-btn" class:active={range === r.value} on:click={() => range = r.value}>
-            {r.label}
+            {$_(r.labelKey)}
           </button>
         {/each}
         <button class="range-btn" class:active={range === 'custom'} on:click={() => range = 'custom'}>
-          Custom
+          {$_('diary.water.custom')}
         </button>
       </div>
-      <button class="chart-type-btn" title="Toggle chart type"
+      <button class="chart-type-btn" title={$_('ui_copy.routes_statistics.toggle_chart_type')}
         on:click={() => statsChartType.set($statsChartType === 'bar' ? 'line' : 'bar')}>
         <span class="material-symbols-rounded" style="font-size:18px">
           {$statsChartType === 'bar' ? 'show_chart' : 'bar_chart'}
@@ -1020,24 +978,24 @@
           <button class="quick-chip" on:click={() => { const t = localDateStr(); const d = new Date(); d.setDate(d.getDate() - 6); customStart = localDateStr(d); customEnd = t; showCalFor = null; }}>{$_('statistics_page.range.last_7d')}</button>
           <button class="quick-chip" on:click={() => { const t = localDateStr(); const d = new Date(); d.setDate(d.getDate() - 29); customStart = localDateStr(d); customEnd = t; showCalFor = null; }}>{$_('statistics_page.range.last_30d')}</button>
           <button class="quick-chip" on:click={() => { const t = localDateStr(); const d = new Date(); d.setDate(d.getDate() - 89); customStart = localDateStr(d); customEnd = t; showCalFor = null; }}>{$_('statistics_page.range.last_90d')}</button>
-          <button class="quick-chip" on:click={() => { const t = new Date(); customStart = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-01`; customEnd = localDateStr(); showCalFor = null; }}>{$_('statistics_page.range.this_month')}</button>
-          <button class="quick-chip" on:click={() => { const t = new Date(); t.setMonth(t.getMonth() - 1); const start = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-01`; const end = new Date(t.getFullYear(), t.getMonth() + 1, 0); customStart = start; customEnd = localDateStr(end); showCalFor = null; }}>{$_('statistics_page.range.last_month')}</button>
-          <button class="quick-chip" on:click={() => { const y = new Date().getFullYear(); customStart = `${y}-01-01`; customEnd = localDateStr(); showCalFor = null; }}>{$_('statistics_page.range.ytd')}</button>
+          <button class="quick-chip" on:click={() => selectCalendarRange('this_month')}>{$_('statistics_page.range.this_month')}</button>
+          <button class="quick-chip" on:click={() => selectCalendarRange('last_month')}>{$_('statistics_page.range.last_month')}</button>
+          <button class="quick-chip" on:click={() => selectCalendarRange('ytd')}>{$_('statistics_page.range.ytd')}</button>
         </div>
         <div class="custom-range-row">
-          <button class="date-range-btn" class:active={showCalFor === 'start'} on:click={() => openCal('start')}>
+          <button class="date-range-btn" class:active={showCalFor === 'start'} on:click={() => showCalFor = 'start'}>
             <span class="material-symbols-rounded drb-icon">calendar_today</span>
             <div class="drb-text">
               <span class="drb-label">{$_('statistics_page.range.from')}</span>
-              <span class="drb-val">{fmtDate(customStart)}</span>
+              <span class="drb-val">{formatDiaryDate(customStart, $dateFormat, $locale) || $_('ui_copy.components_ui_date_input.pick_a_date')}</span>
             </div>
           </button>
-          <span class="drb-arrow">→</span>
-          <button class="date-range-btn" class:active={showCalFor === 'end'} on:click={() => openCal('end')}>
+          <span class="drb-arrow bidi-arrow" aria-hidden="true">→</span>
+          <button class="date-range-btn" class:active={showCalFor === 'end'} on:click={() => showCalFor = 'end'}>
             <span class="material-symbols-rounded drb-icon">calendar_today</span>
             <div class="drb-text">
               <span class="drb-label">{$_('statistics_page.range.to')}</span>
-              <span class="drb-val">{fmtDate(customEnd)}</span>
+              <span class="drb-val">{formatDiaryDate(customEnd, $dateFormat, $locale) || $_('ui_copy.components_ui_date_input.pick_a_date')}</span>
             </div>
           </button>
         </div>
@@ -1051,22 +1009,22 @@
       <div class="summary-card card">
         <div class="summary-grid">
           <div class="summary-item">
-            <span class="summary-val">{summary.avg.toLocaleString()}</span>
+            <span class="summary-val">{number.format(summary.avg)}</span>
             <span class="summary-unit">{_metricUnit}</span>
             <span class="summary-lbl">{$_('statistics_page.summary.average')}</span>
           </div>
           <div class="summary-item">
-            <span class="summary-val">{summary.min.toLocaleString()}</span>
+            <span class="summary-val">{number.format(summary.min)}</span>
             <span class="summary-unit">{_metricUnit}</span>
             <span class="summary-lbl">{$_('statistics_page.summary.min')}</span>
           </div>
           <div class="summary-item">
-            <span class="summary-val">{summary.max.toLocaleString()}</span>
+            <span class="summary-val">{number.format(summary.max)}</span>
             <span class="summary-unit">{_metricUnit}</span>
             <span class="summary-lbl">{$_('statistics_page.summary.max')}</span>
           </div>
           <div class="summary-item">
-            <span class="summary-val">{summary.daysWithData.toLocaleString()}</span>
+            <span class="summary-val">{number.format(summary.daysWithData)}</span>
             <span class="summary-unit">{$_('statistics_page.summary.days_unit')}</span>
             <span class="summary-lbl">{$_('statistics_page.summary.logged')}</span>
           </div>
@@ -1081,7 +1039,7 @@
         <!-- CSV export lives on the chart itself so mobile and large-screen
              both get it. Was previously desktop-rail-only. -->
         <button class="chart-csv" type="button" on:click={_exportCsv}
-          title="Export CSV" aria-label="Export CSV">
+          title={$_('statistics_display.csv_tooltip')} aria-label={$_('ui_copy.routes_statistics.export_csv')}>
           <span class="material-symbols-rounded">download</span>
         </button>
       {/if}
@@ -1109,9 +1067,9 @@
                    the current metric — the loader re-runs via the metric
                    reactive at line ~647. -->
               <div class="stats-empty-alts text-3 text-sm">
-                Try
+                {$_('ui_copy.routes_statistics.try')}
                 {#each _emptyAlternatives as alt, i}
-                  <button class="stats-empty-alt-link" type="button" on:click={() => metric = alt}>{_altLabel(alt)}</button>{#if i < _emptyAlternatives.length - 2}, {:else if i === _emptyAlternatives.length - 2} or {/if}
+                  <button class="stats-empty-alt-link" type="button" on:click={() => metric = alt}>{_altLabel(alt, $_)}</button>{#if i < _emptyAlternatives.length - 2}, {:else if i === _emptyAlternatives.length - 2} or {/if}
                 {/each}
                 . You may have data there.
               </div>
@@ -1138,7 +1096,7 @@
                 on:click={() => _toggleMonth(m.key)}
                 aria-expanded={_timelineExpandedMonths.has(m.key)}>
                 <span class="stats-tl-month-label">{m.label}</span>
-                <span class="stats-tl-month-count">{m.count}</span>
+                <span class="stats-tl-month-count">{number.format(m.count)}</span>
                 <span class="material-symbols-rounded stats-tl-chevron" class:open={_timelineExpandedMonths.has(m.key)}>expand_more</span>
               </button>
               {#if _timelineExpandedMonths.has(m.key)}
@@ -1146,18 +1104,12 @@
                   <div class="timeline-row">
                     <button class="timeline-date-link" type="button"
                       on:click={() => _drillIntoDate(row.date)}
-                      title={metric.startsWith('wl_') ? 'Open this day in Wellness' : 'Open this day in Diary'}
-                      aria-label={metric.startsWith('wl_') ? `Open Wellness for ${row.date}` : `Open Diary for ${row.date}`}>
-                      {(() => {
-                        const dt = new Date(row.date + 'T12:00:00');
-                        const fmt = $dateFormat || 'ISO';
-                        if (fmt === 'US') { const mm=String(dt.getMonth()+1).padStart(2,'0'),dd=String(dt.getDate()).padStart(2,'0'); return mm+'/'+dd+'/'+dt.getFullYear(); }
-                        if (fmt === 'EU') { const mm=String(dt.getMonth()+1).padStart(2,'0'),dd=String(dt.getDate()).padStart(2,'0'); return dd+'/'+mm+'/'+dt.getFullYear(); }
-                        if (fmt === 'natural') return dt.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
-                        return row.date;
-                      })()}
+                      title={$_(metric.startsWith('wl_') ? 'statistics_display.open_wellness' : 'statistics_display.open_diary')}
+                      aria-label={$_(metric.startsWith('wl_') ? 'statistics_display.open_dated_wellness' : 'statistics_display.open_dated_diary',
+                        { values: { date: formatDiaryDate(row.date, $dateFormat, $locale) } })}>
+                      {formatDiaryDate(row.date, $dateFormat, $locale)}
                     </button>
-                    <span class="timeline-val accent-text">{row.val.toLocaleString()} {_metricUnit}</span>
+                    <span class="timeline-val accent-text">{number.format(row.val)} {_metricUnit}</span>
                   </div>
                 {/each}
               {/if}
@@ -1168,18 +1120,12 @@
                 <div class="timeline-row">
                   <button class="timeline-date-link" type="button"
                     on:click={() => _drillIntoDate(row.date)}
-                    title={metric.startsWith('wl_') ? 'Open this day in Wellness' : 'Open this day in Diary'}
-                    aria-label={metric.startsWith('wl_') ? `Open Wellness for ${row.date}` : `Open Diary for ${row.date}`}>
-                    {(() => {
-                      const dt = new Date(row.date + 'T12:00:00');
-                      const fmt = $dateFormat || 'ISO';
-                      if (fmt === 'US') { const m=String(dt.getMonth()+1).padStart(2,'0'),d=String(dt.getDate()).padStart(2,'0'); return m+'/'+d+'/'+dt.getFullYear(); }
-                      if (fmt === 'EU') { const m=String(dt.getMonth()+1).padStart(2,'0'),d=String(dt.getDate()).padStart(2,'0'); return d+'/'+m+'/'+dt.getFullYear(); }
-                      if (fmt === 'natural') return dt.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
-                      return row.date;
-                    })()}
+                    title={$_(metric.startsWith('wl_') ? 'statistics_display.open_wellness' : 'statistics_display.open_diary')}
+                    aria-label={$_(metric.startsWith('wl_') ? 'statistics_display.open_dated_wellness' : 'statistics_display.open_dated_diary',
+                        { values: { date: formatDiaryDate(row.date, $dateFormat, $locale) } })}>
+                    {formatDiaryDate(row.date, $dateFormat, $locale)}
                   </button>
-                  <span class="timeline-val accent-text">{row.val.toLocaleString()} {_metricUnit}</span>
+                  <span class="timeline-val accent-text">{number.format(row.val)} {_metricUnit}</span>
                 </div>
               {/if}
             {/each}
@@ -1196,41 +1142,41 @@
   </div>
   <!-- Desktop right rail: KPI stack + overlay toggles. Hidden on mobile. -->
   <aside class="stats-right-rail">
-    <div class="stats-rail-heading">Summary</div>
+    <div class="stats-rail-heading">{$_('ui_copy.routes_statistics.summary')}</div>
     {#if summary}
       <div class="stats-rail-kpi">
         <span class="stats-rail-kpi-lbl">{$_('statistics_page.summary.average')}</span>
         <span class="stats-rail-kpi-val">
-          {summary.avg.toLocaleString()}
+          {number.format(summary.avg)}
           <span class="stats-rail-kpi-unit">{_metricUnit}</span>
           {#if _goalDelta != null}
             {@const good = _goalIsMin ? _goalDelta >= 0 : _goalDelta <= 0}
             <span class="stats-rail-delta" class:good class:bad={!good}>
-              {_goalDelta > 0 ? '+' : ''}{_goalDelta}%
+              {_goalDelta > 0 ? '+' : ''}{number.format(_goalDelta)}%
             </span>
           {/if}
         </span>
       </div>
       <div class="stats-rail-kpi">
         <span class="stats-rail-kpi-lbl">{$_('statistics_page.summary.min')}</span>
-        <span class="stats-rail-kpi-val">{summary.min.toLocaleString()} <span class="stats-rail-kpi-unit">{_metricUnit}</span></span>
+        <span class="stats-rail-kpi-val">{number.format(summary.min)} <span class="stats-rail-kpi-unit">{_metricUnit}</span></span>
       </div>
       <div class="stats-rail-kpi">
         <span class="stats-rail-kpi-lbl">{$_('statistics_page.summary.max')}</span>
-        <span class="stats-rail-kpi-val">{summary.max.toLocaleString()} <span class="stats-rail-kpi-unit">{_metricUnit}</span></span>
+        <span class="stats-rail-kpi-val">{number.format(summary.max)} <span class="stats-rail-kpi-unit">{_metricUnit}</span></span>
       </div>
       <div class="stats-rail-kpi">
         <span class="stats-rail-kpi-lbl">{$_('statistics_page.summary.logged')}</span>
-        <span class="stats-rail-kpi-val">{summary.daysWithData.toLocaleString()} <span class="stats-rail-kpi-unit">{$_('statistics_page.summary.days_unit')}</span></span>
+        <span class="stats-rail-kpi-val">{number.format(summary.daysWithData)} <span class="stats-rail-kpi-unit">{$_('statistics_page.summary.days_unit')}</span></span>
       </div>
       {#if $diaryShowCompletion && completionStats && completionStats.total > 0}
         <!-- #207: adherence pulse; independent of the selected metric. -->
         <div class="stats-rail-kpi">
-          <span class="stats-rail-kpi-lbl" title="Days marked complete over the viewed range. Purely how consistently you closed the day, not whether goals were hit.">Marked complete</span>
+          <span class="stats-rail-kpi-lbl" title={$_('ui_copy.routes_statistics.days_marked_complete_over_the_viewed_range')}>{$_('ui_copy.routes_statistics.marked_complete')}</span>
           <span class="stats-rail-kpi-val">
-            {completionStats.marked} / {completionStats.total}
+            {number.format(completionStats.marked)} / {number.format(completionStats.total)}
             <span class="stats-rail-delta" class:good={completionStats.pct >= 70} class:neutral={completionStats.pct < 70}>
-              {completionStats.pct}%
+              {number.format(completionStats.pct)}%
             </span>
           </span>
         </div>
@@ -1241,13 +1187,13 @@
              goals (goal.min only) → up is good; else lower is good. -->
         {@const _tGood = _goalValReactive == null ? null : (_goalIsMin ? _trendDelta >= 0 : _trendDelta <= 0)}
         <div class="stats-rail-kpi">
-          <span class="stats-rail-kpi-lbl" title="Last 7-day average vs the previous 7 days. Deep trend analysis lives on the chart itself — this is the quick pulse.">Weekly trend</span>
+          <span class="stats-rail-kpi-lbl" title={$_('ui_copy.routes_statistics.last_day_average_vs_the_previous_days')}>{$_('ui_copy.routes_statistics.weekly_trend')}</span>
           <span class="stats-rail-kpi-val">
             <span class="stats-rail-delta"
               class:good={_tGood === true}
               class:bad={_tGood === false}
               class:neutral={_tGood === null}>
-              {_trendDelta > 0 ? '↑' : _trendDelta < 0 ? '↓' : '·'} {Math.abs(_trendDelta)}%
+              {_trendDelta > 0 ? '↑' : _trendDelta < 0 ? '↓' : '·'} {number.format(Math.abs(_trendDelta))}%
             </span>
           </span>
         </div>
@@ -1256,21 +1202,21 @@
       <p class="stats-rail-empty text-3 text-sm">{$_('statistics_page.empty.no_data')}</p>
     {/if}
 
-    <div class="stats-rail-heading" style="margin-top:16px">Overlays</div>
+    <div class="stats-rail-heading" style="margin-top:16px">{$_('ui_copy.routes_statistics.overlays')}</div>
     <label class="stats-rail-check">
       <input type="checkbox" checked={$statsAvgLine}
         on:change={(e) => statsAvgLine.set(e.currentTarget.checked)} />
-      <span>Average</span>
+      <span>{$_('statistics_page.summary.average')}</span>
     </label>
     <label class="stats-rail-check">
       <input type="checkbox" checked={$statsGoalLine}
         on:change={(e) => statsGoalLine.set(e.currentTarget.checked)} />
-      <span>Goal</span>
+      <span>{$_('ui_copy.routes_statistics.goal')}</span>
     </label>
     <label class="stats-rail-check">
       <input type="checkbox" checked={$statsTrendLine}
         on:change={(e) => statsTrendLine.set(e.currentTarget.checked)} />
-      <span>Trend</span>
+      <span>{$_('ui_copy.routes_statistics.trend')}</span>
     </label>
     <!-- TODO: compare mode (#5) — needs loader refactor to accept a
          metric argument (loadSeries(metricId) → { labels, values }).
@@ -1288,59 +1234,11 @@
     on:click={() => showCalFor = null} on:keydown={() => {}}>
     <div class="stat-cal-sheet" on:click|stopPropagation on:keydown={() => {}}>
       <div class="sheet-handle"></div>
-      <div class="cal-title">{showCalFor === 'start' ? 'From' : 'To'} date</div>
-      <!-- Month / year nav -->
-      <div class="dp-nav">
-        <button class="btn-icon dp-nav-btn" on:click={calPrevMonth} aria-label="Previous month" title="Previous month">
-          <span class="material-symbols-rounded">chevron_left</span>
-        </button>
-        <div class="dp-month-year">
-          <button class="dp-month-btn" on:click={() => { showMonthPicker = !showMonthPicker; showYearPicker = false; }}>
-            {calMonthName}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-left:2px">{showMonthPicker ? 'expand_less' : 'expand_more'}</span>
-          </button>
-          <button class="dp-year-btn" on:click={() => { showYearPicker = !showYearPicker; showMonthPicker = false; }}>
-            {calYear}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-left:2px">{showYearPicker ? 'expand_less' : 'expand_more'}</span>
-          </button>
-        </div>
-        <button class="btn-icon dp-nav-btn" on:click={calNextMonth} aria-label="Next month" title="Next month">
-          <span class="material-symbols-rounded">chevron_right</span>
-        </button>
-      </div>
-      {#if showYearPicker}
-        <div class="dp-year-grid">
-          {#each _yearRange as yr}
-            <button class="dp-yr-btn" class:dp-yr-sel={yr === calYear}
-              on:click={() => { calYear = yr; showYearPicker = false; }}>{yr}</button>
-          {/each}
-        </div>
-      {:else if showMonthPicker}
-        <div class="dp-month-grid">
-          {#each _monthNames as m}
-            <button class="dp-mo-btn" class:dp-mo-sel={m.idx === calMonth}
-              on:click={() => { calMonth = m.idx; showMonthPicker = false; }}>{m.s}</button>
-          {/each}
-        </div>
-      {:else}
-        <div class="dp-grid">
-          {#each ['Su','Mo','Tu','We','Th','Fr','Sa'] as dh}
-            <div class="dp-dh">{dh}</div>
-          {/each}
-          {#each {length: calFirstDay} as _}<div></div>{/each}
-          {#each {length: calDaysInMonth} as _, di}
-            {@const day = di + 1}
-            {@const ds = calYear + '-' + String(calMonth+1).padStart(2,'0') + '-' + String(day).padStart(2,'0')}
-            {@const disabled = isDayDisabled(ds)}
-            {@const isSelected = ds === (showCalFor === 'start' ? customStart : customEnd)}
-            <button class="dp-day"
-              class:dp-today={ds === _todayStr()}
-              class:dp-sel={isSelected}
-              disabled={disabled}
-              on:click={() => selectDay(ds)}>
-              {day}
-            </button>
-          {/each}
-        </div>
-      {/if}
+      <div class="cal-title">{$_(showCalFor === 'start' ? 'statistics_display.pick_start' : 'statistics_display.pick_end')}</div>
+      <DatePicker value={showCalFor === 'start' ? customStart : customEnd}
+        min={showCalFor === 'end' ? customStart : ''}
+        max={showCalFor === 'start' ? customEnd : localDateStr()}
+        on:select={event => selectDay(event.detail)} />
     </div>
   </div>
 {/if}
@@ -1467,46 +1365,6 @@
   }
   .sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 10px auto 0; }
   .cal-title { font-size: 15px; font-weight: 700; color: var(--text-1); padding: 12px 16px 0; }
-  .dp-nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 6px; }
-  .dp-nav-btn { color: var(--text-2); }
-  .dp-nav-btn:disabled { opacity: 0.3; cursor: default; }
-  .dp-month-year { display: flex; align-items: center; gap: 6px; }
-  .dp-month-btn {
-    font-size: 15px; font-weight: 700; color: var(--text-1);
-    background: var(--surface-2); border: none; cursor: pointer;
-    border-radius: var(--radius-sm); padding: 2px 8px;
-    display: flex; align-items: center; transition: background var(--dur-fast);
-  }
-  .dp-month-btn:hover { background: var(--surface-3); }
-  .dp-year-btn {
-    font-size: 15px; font-weight: 700; color: var(--accent);
-    background: var(--accent-dim); border: none; cursor: pointer;
-    border-radius: var(--radius-sm); padding: 2px 8px;
-    display: flex; align-items: center; transition: background var(--dur-fast);
-  }
-  .dp-year-btn:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
-  .dp-year-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 8px 12px; max-height: 200px; overflow-y: auto; }
-  .dp-yr-btn { padding: 8px 4px; font-size: 14px; font-weight: 500; border-radius: var(--radius-sm); background: none; border: none; cursor: pointer; color: var(--text-1); transition: background var(--dur-fast); text-align: center; }
-  .dp-yr-btn:hover { background: var(--surface-2); }
-  .dp-yr-btn.dp-yr-sel { background: var(--accent); color: #fff; font-weight: 700; }
-  .dp-month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px 8px 12px; }
-  .dp-mo-btn { padding: 10px 4px; font-size: 14px; font-weight: 500; border-radius: var(--radius-sm); background: none; border: none; cursor: pointer; color: var(--text-1); transition: background var(--dur-fast); text-align: center; }
-  .dp-mo-btn:hover { background: var(--surface-2); }
-  .dp-mo-btn.dp-mo-sel { background: var(--accent); color: #fff; font-weight: 700; }
-  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 0 8px 12px; }
-  .dp-dh { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-3); padding: 4px 0; }
-  .dp-day {
-    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
-    font-size: 14px; border-radius: var(--radius-full);
-    background: none; border: none; cursor: pointer;
-    color: var(--text-1); transition: background var(--dur-fast);
-    -webkit-tap-highlight-color: transparent;
-  }
-  .dp-day:hover:not(:disabled) { background: var(--surface-2); }
-  .dp-day:disabled { color: var(--text-3); opacity: 0.3; cursor: default; }
-  .dp-day.dp-today { color: var(--accent); font-weight: 700; }
-  .dp-day.dp-sel   { background: var(--accent) !important; color: #fff; font-weight: 600; }
-
   .chart-card { padding: 16px; position: relative; }
   .chart-loading {
     position: absolute; inset: 0; z-index: 2;

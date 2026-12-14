@@ -7,12 +7,13 @@
  * bottom bar and the lowest overlay: still above the page, never above a
  * layer that's open on top of the page.
  */
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
-const SRC = new URL('../src/', import.meta.url).pathname;
+const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const trace = readFileSync(join(SRC, 'components/ai/Trace.svelte'), 'utf8');
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 
@@ -39,9 +40,9 @@ test('no sheet or dialog backdrop sits below the Trace button', () => {
       const z = Number((m[2].match(/z-index: (\d+);/) || [])[1]);
       // Only layers that cover the page: the ones with a fixed position.
       if (!Number.isFinite(z) || !/position: fixed/.test(m[2])) continue;
-      const where = `${f.split('/src/')[1]} .${m[1]}`;
+      const where = `${relative(SRC, f).split(sep).join('/')} .${m[1]}`;
       if (NOT_LAYERS.includes(where)) continue;
-      if (z <= fabZ) below.push(`${f.split('/src/')[1]} .${m[1]} z=${z}`);
+      if (z <= fabZ) below.push(`${where} z=${z}`);
     }
   }
   assert.deepEqual(below, []);

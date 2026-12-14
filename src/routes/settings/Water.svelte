@@ -37,17 +37,17 @@
 <div class="section-body">
 
   <!-- Group: Display -->
-  <p class="settings-group-heading">Display</p>
-  <p class="settings-group-sub">Unit shown for water values and where the water card appears.</p>
+  <p class="settings-group-heading">{$_('goals_page.editor.display')}</p>
+  <p class="settings-group-sub">{$_('ui_copy.routes_settings_water.unit_shown_for_water_values_and_where')}</p>
   <div class="card settings-card">
     <div class="setting-row">
       <span class="setting-label">{$_('settings_water.display_unit')}</span>
       <div class="select-wrap" style="width:180px">
         <select class="select sel-sm" value={$waterUnit} on:change={e => waterUnit.set(e.target.value)}>
-          <option value="ml">Milliliters (ml)</option>
-          <option value="oz">Fluid ounces (fl oz)</option>
-          <option value="L">Liters (L)</option>
-          <option value="G">Gallons (G)</option>
+          <option value="ml">{$_('ui_copy.routes_settings_water.milliliters_ml')}</option>
+          <option value="oz">{$_('ui_copy.routes_settings_water.fluid_ounces_fl_oz')}</option>
+          <option value="L">{$_('ui_copy.routes_settings_water.liters_l')}</option>
+          <option value="G">{$_('ui_copy.routes_settings_water.gallons_g')}</option>
         </select>
       </div>
     </div>
@@ -65,7 +65,7 @@
 
   <!-- Group: Containers -->
   <p class="settings-group-heading">{$_('settings_water.containers_title')}</p>
-  <p class="settings-group-sub">Quick-add buttons shown in the Diary for logging water intake.</p>
+  <p class="settings-group-sub">{$_('ui_copy.routes_settings_water.quick_add_buttons_shown_in_the_diary')}</p>
   <div class="card settings-card">
     {#each $waterContainers as container, i}
       {#if i > 0}<div class="setting-divider"></div>{/if}
@@ -77,7 +77,7 @@
             <div class="setting-desc">{_mlToDisplay(container.volumeMl, $waterUnit)} {$waterUnit}</div>
           </div>
         </div>
-        <button class="btn-icon" on:click={() => removeContainer(container.id)} title="Remove">
+        <button class="btn-icon" on:click={() => removeContainer(container.id)} title={$_('diary.water.remove')}>
           <span class="material-symbols-rounded" style="font-size:18px;color:var(--text-3)">delete</span>
         </button>
       </div>
@@ -99,7 +99,7 @@
           <option value="L">L</option>
           <option value="G">G</option>
         </select>
-        <button class="btn btn-primary" style="height:42px;white-space:nowrap" on:click={addContainer}>Add</button>
+        <button class="btn btn-primary" style="height:42px;white-space:nowrap" on:click={addContainer}>{$_('diary.quick_calories.add')}</button>
       </div>
     </div>
   </div>

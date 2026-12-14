@@ -23,7 +23,7 @@ const { products: P } = JSON.parse(read('./fixtures/off-nutrition-sets.json'));
 // The real mapper, registry and full lookup, lifted out of api.js (which
 // needs Vite to load), with the network stubbed.
 function realApi({ perServing = false, fetchSets = async () => ({ ok: false }) } = {}) {
-  const src = read('../src/lib/api.js');
+  const src = read('../src/lib/api.js').replace(/\r\n/g, '\n');
   const body = (sig, end) => {
     const a = src.indexOf(sig), b = src.indexOf(end, a);
     assert.ok(a > 0 && b > a, `api.js still has ${sig.trim()}`);

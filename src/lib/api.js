@@ -3,7 +3,7 @@
  */
 import { settingPrefix } from './setting-key.js';
 import { rankOFFResults } from './off-rank.js';
-import { offProductName } from './off-name.js';
+import { offProductName, resolveOffLanguage } from './off-name.js';
 import { asSoldNutriments } from './off-nutrition-sets.js';
 
 // In native mode, call external APIs directly (no CORS in WebView).
@@ -121,13 +121,12 @@ function _offSearchUrl(query, page, pageSize) {
 // _getOffSearchCountry.
 function _getOffSearchLanguage() {
   try {
-    const setKey = settingPrefix() + 'offSearchLanguage';
-    const raw = localStorage.getItem(setKey);
-    if (!raw) return 'en';
-    const lang = JSON.parse(raw);
-    if (!lang || typeof lang !== 'string') return 'en';
-    return lang.slice(0, 2).toLowerCase();
-  } catch { return 'en'; }
+    const prefix = settingPrefix();
+    const preference = JSON.parse(localStorage.getItem(prefix + 'offSearchLanguage') || 'null');
+    const uiLanguage = JSON.parse(localStorage.getItem(prefix + 'language') || 'null')
+      || globalThis.document?.documentElement.lang;
+    return resolveOffLanguage(preference, uiLanguage);
+  } catch { return resolveOffLanguage(null, globalThis.document?.documentElement.lang); }
 }
 
 // Search result ordering (OFF relevance groups, then photos, completeness
@@ -287,14 +286,15 @@ const API = {
   _OFF_HYDRATE_MAX: 200,
   async fetchProductByCode(code) {
     if (!code) return null;
-    if (this._offHydrateCache.has(code)) {
-      const cached = this._offHydrateCache.get(code);
-      this._offHydrateCache.delete(code);
-      this._offHydrateCache.set(code, cached);
+    const lc = _getOffSearchLanguage();
+    const cacheKey = lc + ':' + code;
+    if (this._offHydrateCache.has(cacheKey)) {
+      const cached = this._offHydrateCache.get(cacheKey);
+      this._offHydrateCache.delete(cacheKey);
+      this._offHydrateCache.set(cacheKey, cached);
       return cached;
     }
     try {
-      const lc = _getOffSearchLanguage();
       const url = `${this.OFF_BASE}/api/v3/product/${code}?lc=${encodeURIComponent(lc)}`;
       const res = await _extFetch(url);
       if (!res.ok) return null;
@@ -306,7 +306,7 @@ const API = {
           const oldest = this._offHydrateCache.keys().next().value;
           if (oldest !== undefined) this._offHydrateCache.delete(oldest);
         }
-        this._offHydrateCache.set(code, mapped);
+        if (lc === _getOffSearchLanguage()) this._offHydrateCache.set(cacheKey, mapped);
       }
       return mapped;
     } catch(e) {

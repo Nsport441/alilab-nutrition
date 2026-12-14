@@ -10,6 +10,9 @@
     placeholder      — input placeholder; defaults to format hint
 -->
 <script>
+  import { _, locale } from 'svelte-i18n';
+  import { normalizeDigits } from '../../lib/decimal-input.js';
+  import { formatDateInput, parseDateInput } from '../../lib/regional-format.js';
   import Sheet from './Sheet.svelte';
   import DatePicker from './DatePicker.svelte';
   import { dateFormat } from '../../stores/settings.js';
@@ -21,51 +24,19 @@
 
   let showPicker = false;
 
-  // Local text-input state mirrors `value` formatted for the user's locale.
   let textValue = '';
-  $: textValue = _formatForDisplay(value);
-
-  function _formatForDisplay(v) {
-    if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return '';
-    const fmt = $dateFormat || 'ISO';
-    const [y, m, d] = v.split('-');
-    if (fmt === 'US') return `${m}/${d}/${y}`;
-    if (fmt === 'EU') return `${d}/${m}/${y}`;
-    return v;
-  }
-
-  function _parseManual(s) {
-    if (!s || !s.trim()) return '';
-    const t = s.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(t)) {
-      const fmt = $dateFormat || 'ISO';
-      const parts = t.split('/');
-      const y = parts[2];
-      const [m, d] = fmt === 'EU' ? [parts[1], parts[0]] : [parts[0], parts[1]];
-      return `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
-    }
-    return null;
-  }
+  $: textValue = formatDateInput(value, $dateFormat, $locale);
 
   function applyText() {
-    const iso = _parseManual(textValue);
-    if (iso === '') {
-      // User cleared the field — clear the underlying value
-      value = '';
-      return;
-    }
-    if (iso && (!max || iso <= max) && (!min || iso >= min)) {
-      value = iso;
-    } else {
-      // Invalid or out of range — revert to current value's formatted view
-      textValue = _formatForDisplay(value);
-    }
+    const iso = parseDateInput(textValue, $dateFormat);
+    if (iso === '' || (iso && (!max || iso <= max) && (!min || iso >= min))) value = iso;
+    textValue = formatDateInput(value, $dateFormat, $locale);
   }
 
-  function _placeholder() {
+  function _placeholder(format, locale) {
     if (placeholder) return placeholder;
-    return $dateFormat === 'US' ? 'MM/DD/YYYY' : $dateFormat === 'EU' ? 'DD/MM/YYYY' : 'YYYY-MM-DD';
+    if (format === 'persian') return locale === 'fa' ? '۱۴۰۵-۰۹-۲۲' : '1405-09-22';
+    return format === 'US' ? 'MM/DD/YYYY' : format === 'EU' ? 'DD/MM/YYYY' : 'YYYY-MM-DD';
   }
 
   function onPickerSelect(e) {
@@ -73,14 +44,23 @@
     showPicker = false;
   }
 
+  function onPaste(e) {
+    const text = e.clipboardData?.getData('text/plain');
+    if (!text) return;
+    const iso = parseDateInput(text, $dateFormat);
+    if (!iso) return;
+    e.preventDefault();
+    textValue = formatDateInput(iso, $dateFormat, $locale);
+  }
+
   // Masked input — strip non-digits, auto-insert separators at the right
   // positions for the user's chosen date format. Lets users type freely
   // (or paste) without being able to enter junk like letters or symbols.
   function onTextInput(e) {
-    const fmt = $dateFormat || 'ISO';
-    const raw = e.target.value.replace(/[^\d]/g, '').slice(0, 8);
+    const fmt = $dateFormat;
+    const raw = normalizeDigits(e.target.value).replace(/[^\d]/g, '').slice(0, 8);
     let formatted;
-    if (fmt === 'ISO') {
+    if (fmt !== 'US' && fmt !== 'EU') {
       // YYYY-MM-DD
       formatted = raw.slice(0, 4);
       if (raw.length > 4) formatted += '-' + raw.slice(4, 6);
@@ -99,19 +79,20 @@
   <input class="input date-input-text" type="text"
     inputmode="numeric"
     bind:value={textValue}
-    placeholder={_placeholder()}
+    placeholder={_placeholder($dateFormat, $locale)}
     on:input={onTextInput}
+    on:paste={onPaste}
     on:blur={applyText}
     on:keydown={e => { if (e.key === 'Enter') { e.preventDefault(); applyText(); e.target.blur(); } }} />
   <button type="button" class="btn-icon date-input-calendar"
     on:click={() => showPicker = true}
-    aria-label="Open calendar">
+    aria-label={$_('ui_copy.components_ui_date_input.open_calendar')}>
     <span class="material-symbols-rounded">calendar_month</span>
   </button>
 </div>
 
 {#if showPicker}
-  <Sheet bind:open={showPicker} title="Pick a date">
+  <Sheet bind:open={showPicker} title={$_('ui_copy.components_ui_date_input.pick_a_date')}>
     <div class="date-input-sheet-body">
       <DatePicker bind:value {min} {max} on:select={onPickerSelect} />
     </div>

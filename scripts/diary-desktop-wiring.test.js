@@ -51,6 +51,13 @@ test('Diary computes mealsLeft and mealsRight via index parity', () => {
   assert.match(diarySrc, /mealsRight\s*=\s*mealLayout\.filter\(m\s*=>\s*m\.mealIdx\s*%\s*2\s*===\s*1\)/);
 });
 
+test('the portaled diary rail and header actions follow the writing direction', () => {
+  assert.match(diarySrc, /gridStyle\.direction === 'rtl'\s*\? gridRect\.left \+ \(parseFloat\(gridStyle\.paddingLeft\)/);
+  assert.match(diarySrc, /\$: if \(\$locale && _diaryContentEl\) requestAnimationFrame\(_measureRail\)/);
+  assert.match(diarySrc, /\.diary-topbar-actions\)\s*\{[^}]*inset-inline-end: 12px/);
+  assert.match(diarySrc, /\.rail-edge-tab\s*\{[^}]*inset-inline-end: 0/);
+});
+
 test('Diary renders meals via a snippet consumed twice (once per column)', () => {
   assert.match(diarySrc, /\{#snippet\s+mealCard\(/, 'snippet mealCard() not defined');
   const renderMatches = diarySrc.match(/\{@render\s+mealCard\(/g) || [];
@@ -87,7 +94,7 @@ test('WeekStrip pulls last 7 days from getAllDiary and shows kcal per day', () =
   // 7-column layout
   assert.match(weekStripSrc, /grid-template-columns:\s*repeat\(7,\s*1fr\)/);
   // Full weekday names (not single-letter abbreviations)
-  assert.match(weekStripSrc, /'Sunday',\s*'Monday'/);
+  assert.match(weekStripSrc, /Intl\.DateTimeFormat\(\$locale \|\| 'en', \{ weekday: 'long' \}\)/);
 });
 
 test('WeekStrip respects disableAnimations in the popover fade', () => {

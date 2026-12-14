@@ -42,10 +42,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 async function http(tok, method, path, body) {
-  const go = () => fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  // A kept-alive connection the server closed meanwhile (its 5 s idle
-  // timeout, during a long phone run) fails once with "fetch failed".
-  const r = await go().catch(e => { if (e?.message === 'fetch failed') return go(); throw e; });
+  // Phone subprocesses can leave the test blocked past the HTTP keep-alive
+  // timeout, so use a fresh connection for each request from this harness.
+  const headers = { 'Content-Type': 'application/json', Connection: 'close' };
+  if (tok) headers.Authorization = `Bearer ${tok}`;
+  const r = await fetch(base + path, { method, headers, body: body == null ? undefined : JSON.stringify(body) });
   const t = await r.text();
   if (!r.ok) throw new Error(`${method} ${path} ${r.status} ${t.slice(0, 200)}`);
   return t ? JSON.parse(t) : null;
@@ -225,9 +226,9 @@ test("settings still coming down for the last account write nothing into the nex
 });
 
 async function account(name, admin) {
-  const r = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(admin ? { Authorization: `Bearer ${admin}` } : {}) }, body: JSON.stringify({ username: name, password: 'Str0ng-Pass-77!x' }) });
-  if (!admin) return (await http(null, 'POST', '/api/auth/login', { username: name, password: 'Str0ng-Pass-77!x' })).token;
-  const { user } = await r.json();
+  const credentials = { username: name, password: 'Str0ng-Pass-77!x' };
+  const { user } = await http(admin, 'POST', '/api/auth/register', credentials);
+  if (!admin) return (await http(null, 'POST', '/api/auth/login', credentials)).token;
   const jwt = createRequire(new URL('../server/package.json', import.meta.url))('jsonwebtoken');
   return jwt.sign({ id: user.id, username: user.username, role: user.role, csrf: 'test' }, JWT_SECRET, { expiresIn: '1h' });
 }

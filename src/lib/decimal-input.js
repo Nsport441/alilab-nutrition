@@ -27,19 +27,22 @@
  * asks for locale-formatted display later, that's a separate feature.
  */
 
-/**
- * Parse a decimal string that may use either "." or "," as the
- * separator. Returns NaN on unparseable input. Handles leading/trailing
- * whitespace. Does NOT accept thousands separators (ambiguous per
- * locale — "1,234" could be 1234 or 1.234; we treat comma strictly as
- * decimal).
- */
+export function normalizeDigits(value) {
+  return value.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, digit =>
+    String(digit.charCodeAt(0) & 0x0f));
+}
+
+function normalizeDecimal(value) {
+  return normalizeDigits(value).replace(/[,٫]/g, '.').replace(/−/g, '-');
+}
+
+/** Parse Latin, Persian or Arabic-Indic decimals without grouping separators. */
 export function parseDecimal(str) {
   if (typeof str === 'number') return str;
   if (str == null) return NaN;
   const trimmed = String(str).trim();
   if (!trimmed) return NaN;
-  return parseFloat(trimmed.replace(',', '.'));
+  return parseFloat(normalizeDecimal(trimmed));
 }
 
 /**
@@ -53,7 +56,7 @@ export function parseDecimal(str) {
  *          bind:value={foo} />
  */
 export function decimalInput(node) {
-  function _rewriteCommaSelection(input, insertText) {
+  function insertNormalizedText(input, insertText) {
     const start = input.selectionStart ?? input.value.length;
     const end   = input.selectionEnd   ?? input.value.length;
     const next  = input.value.slice(0, start) + insertText + input.value.slice(end);
@@ -63,20 +66,27 @@ export function decimalInput(node) {
     try { input.setSelectionRange(pos, pos); } catch { /* not selectable */ }
   }
 
-  function onBeforeInput(e) {
-    // Only intercept insertions that carry data. Deletions, IME
-    // composition state changes, etc. pass through untouched.
-    if (e.inputType !== 'insertText' && e.inputType !== 'insertFromPaste') return;
-    const data = e.data;
-    if (typeof data !== 'string' || !data.includes(',')) return;
+  function normalizeInsertion(e, data) {
+    if (typeof data !== 'string' || e.isComposing) return;
+    const normalized = normalizeDecimal(data);
+    if (data === normalized) return;
     e.preventDefault();
-    _rewriteCommaSelection(node, data.replace(/,/g, '.'));
+    insertNormalizedText(node, normalized);
+  }
+
+  function onBeforeInput(e) {
+    if (e.inputType === 'insertText' || e.inputType === 'insertFromPaste') normalizeInsertion(e, e.data);
+  }
+  function onPaste(e) {
+    normalizeInsertion(e, e.clipboardData?.getData('text/plain'));
   }
 
   node.addEventListener('beforeinput', onBeforeInput);
+  node.addEventListener('paste', onPaste);
   return {
     destroy() {
       node.removeEventListener('beforeinput', onBeforeInput);
+      node.removeEventListener('paste', onPaste);
     },
   };
 }

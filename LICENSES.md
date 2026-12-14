@@ -9,6 +9,10 @@ This file lists them so operators and contributors know what applies to what.
 - **NutriTrace** — AGPL-3.0 (see [LICENSE](LICENSE)). Applies to the entire
   codebase in this repository including the Android app source.
 
+## Fonts
+
+- **Vazirmatn v33.003** — [SIL Open Font License 1.1](public/fonts/vazirmatn-OFL.txt).
+
 ## Data sources
 
 NutriTrace does not bundle any food database inside the Docker image. All

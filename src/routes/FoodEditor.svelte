@@ -1,4 +1,5 @@
 <script>
+  import { nutrientLabel } from '../lib/regional-format.js';
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -869,7 +870,7 @@
     <div class="readonly-banner">
       <span class="material-symbols-rounded">lock</span>
       <div>
-        <div class="readonly-title">Shared by {food._shared_by} — read only</div>
+        <div class="readonly-title">{$_('ui_copy.routes_food_editor.shared_by')} {food._shared_by} {$_('ui_copy.routes_food_editor.read_only')}</div>
         <div class="readonly-sub">{$_('food_editor.readonly_sub')}</div>
       </div>
     </div>
@@ -888,7 +889,7 @@
       <div class="editor-card-title">{$_('food_editor.card_photo')}</div>
       <div class="photo-preview-wrap">
         {#if food.imgUrl}
-          <img class="photo-preview-img" src={food.imgUrl} alt="Food" />
+          <img class="photo-preview-img" src={food.imgUrl} alt={$_('ui_copy.routes_food_editor.food')} />
           <button class="photo-remove-btn btn-icon" on:click={removePhoto} aria-label={$_('food_editor.photo_remove')} title={$_('food_editor.photo_remove')}>
             <span class="material-symbols-rounded" style="font-size:18px">close</span>
           </button>
@@ -901,11 +902,11 @@
       <div class="photo-btn-row">
         <button class="btn btn-ghost photo-action-btn" on:click={openCamera}>
           <span class="material-symbols-rounded">camera_alt</span>
-          Camera
+          {$_('attach_image.camera')}
         </button>
         <button class="btn btn-ghost photo-action-btn" on:click={openGallery}>
           <span class="material-symbols-rounded">photo_library</span>
-          Upload
+          {$_('ui_copy.routes_food_editor.upload')}
         </button>
         <button class="btn btn-ghost photo-action-btn" on:click={() => { showUrlInput = !showUrlInput; photoUrl = ''; }}>
           <span class="material-symbols-rounded">link</span>
@@ -916,7 +917,7 @@
         <div class="photo-url-row">
           <input class="input photo-url-input" placeholder="https://..." bind:value={photoUrl}
             on:keydown={e => e.key === 'Enter' && applyPhotoUrl()} />
-          <button class="btn btn-primary" on:click={applyPhotoUrl}>Get</button>
+          <button class="btn btn-primary" on:click={applyPhotoUrl}>{$_('ui_copy.routes_food_editor.get')}</button>
         </div>
       {/if}
       <input bind:this={fileInput} type="file" accept="image/*" style="display:none" on:change={onFileChange} />
@@ -937,7 +938,7 @@
           <div class="cam-footer">
             <button class="btn btn-primary cam-capture-btn" on:click={capturePhoto}>
               <span class="material-symbols-rounded">camera_alt</span>
-              Capture
+              {$_('ui_copy.routes_food_editor.capture')}
             </button>
           </div>
         </div>
@@ -978,7 +979,7 @@
     <div class="card editor-card">
       <div class="editor-card-title">{$_('food_editor.card_basic')}</div>
       <div class="form-group">
-        <label class="form-label">Name *</label>
+        <label class="form-label">{$_('settings_api_tokens.form.name')}</label>
         <input class="input" placeholder={$_('food_editor.name_placeholder')} bind:value={food.name} />
       </div>
       <div class="form-group">
@@ -1013,15 +1014,15 @@
         <div class="basis-toggle">
           <button type="button" class="basis-opt" class:active={food.nutrition_basis === 'g'}
             on:click={() => food.nutrition_basis = food.nutrition_basis === 'g' ? null : 'g'}>
-            Per 100 g
+            {$_('ui_copy.routes_food_editor.per_g')}
           </button>
           <button type="button" class="basis-opt" class:active={food.nutrition_basis === 'ml'}
             on:click={() => food.nutrition_basis = food.nutrition_basis === 'ml' ? null : 'ml'}>
-            Per 100 ml
+            {$_('ui_copy.routes_food_editor.per_ml')}
           </button>
         </div>
         <div class="form-hint">
-          Defaults the unit picker when logging to the diary. Leave both off if unknown; math behaves like today's default.
+          {$_('ui_copy.routes_food_editor.defaults_the_unit_picker_when_logging_to')}
         </div>
       </div>
 
@@ -1033,11 +1034,11 @@
         <div class="alt-units">
           {#each (food.alt_units || []) as row, i}
             <div class="alt-unit-row">
-              <input class="input alt-unit-abbr" placeholder="e.g. slice"
+              <input class="input alt-unit-abbr" placeholder={$_('ui_copy.routes_food_editor.e_g_slice')}
                 bind:value={row.abbr} />
               <span class="alt-unit-eq">=</span>
               <input class="input alt-unit-grams" type="text" inputmode="decimal" use:decimalInput
-                placeholder="grams" bind:value={row.grams} />
+                placeholder={$_('ui_copy.routes_food_editor.grams')} bind:value={row.grams} />
               <span class="alt-unit-suffix">g</span>
               <button type="button" class="btn-icon alt-unit-del"
                 title={$_('food_editor.remove_serving_unit')} aria-label={$_('food_editor.remove_serving_unit')}
@@ -1049,11 +1050,11 @@
           <button type="button" class="btn-link alt-unit-add"
             on:click={() => food.alt_units = [...(food.alt_units || []), { abbr: '', grams: '' }]}>
             <span class="material-symbols-rounded" style="font-size:18px;vertical-align:middle">add</span>
-            Add serving unit
+            {$_('ui_copy.routes_food_editor.add_serving_unit')}
           </button>
         </div>
         <div class="form-hint">
-          Lets you log "1 slice", "1 cookie", "1 bottle" etc. with the right gram conversion.
+          {$_('ui_copy.routes_food_editor.lets_you_log_slice_cookie_bottle_etc')}
         </div>
       </div>
 
@@ -1062,7 +1063,7 @@
            that doesn't match the basis (g picked on a per-100-ml food).
            Issues #69. -->
       <div class="form-group">
-        <label class="form-label">Density (g/ml)</label>
+        <label class="form-label">{$_('ui_copy.routes_food_editor.density_g_ml')}</label>
         <div style="display:flex;align-items:center;gap:6px">
           <input class="input" type="text" inputmode="decimal" use:decimalInput
             placeholder={$_('food_editor.placeholder_optional')}
@@ -1071,7 +1072,7 @@
           <span style="color:var(--text-3);font-size:13px">g/ml</span>
         </div>
         <div class="form-hint">
-          Only used when the picked unit's system (mass vs volume) doesn't match the nutrition basis. Common values: water 1.00, milk 1.03, olive oil 0.91, honey 1.42.
+          {$_('ui_copy.routes_food_editor.only_used_when_the_picked_unit_s')}
         </div>
       </div>
       {/if}
@@ -1087,13 +1088,13 @@
         {#if duplicateOf}
           <div class="barcode-dup-warn">
             <span class="material-symbols-rounded" style="font-size:16px;color:var(--warning,#f59e0b)">warning</span>
-            <span>You already have a food with this barcode: <strong>{duplicateOf.name}</strong></span>
+            <span>{$_('ui_copy.routes_food_editor.you_already_have_a_food_with_this')} <strong>{duplicateOf.name}</strong></span>
             <button type="button" class="btn-link" on:click={() => {
               clearFoodEditorState();
               editorState.foodStore = store;
               if (editorState.foodDiaryCtx) { /* preserve pick-mode context */ }
               push(`/foods/edit/${duplicateOf.id}`);
-            }}>Open existing →</button>
+            }}>{$_('ui_copy.routes_food_editor.open_existing')}</button>
           </div>
         {/if}
         {#if hasBarcode}
@@ -1131,21 +1132,21 @@
               {#if offVerified === null}
                 <span class="off-verify-checking">
                   <span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle">hourglass_top</span>
-                  Verifying on Open Food Facts…
+                  {$_('ui_copy.routes_food_editor.verifying_on_open_food_facts')}
                 </span>
               {:else if offVerified}
                 <span class="off-verify-ok">
                   <span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle">check_circle</span>
-                  Confirmed live on Open Food Facts
+                  {$_('ui_copy.routes_food_editor.confirmed_live_on_open_food_facts')}
                 </span>
               {:else}
                 <span class="off-verify-pending">
                   <span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle">schedule</span>
-                  Submitted — may take a few minutes to appear
+                  {$_('ui_copy.routes_food_editor.submitted_may_take_a_few_minutes_to')}
                 </span>
               {/if}
               <a class="off-verify-link" href="https://world.openfoodfacts.org/product/{food.barcode}" target="_blank" rel="noopener">
-                View on Open Food Facts <span class="material-symbols-rounded" style="font-size:12px;vertical-align:middle">open_in_new</span>
+                {$_('ui_copy.routes_food_editor.view_on_open_food_facts')} <span class="material-symbols-rounded" style="font-size:12px;vertical-align:middle">open_in_new</span>
               </a>
             </div>
           {/if}
@@ -1193,7 +1194,7 @@
         {#if $aiEffectivelyEnabled}
           <button class="scan-label-btn" on:click={scanLabel} disabled={scanningLabel}
             title={$_('food_editor.scan_label_title')}
-            aria-label="Scan nutrition label">
+            aria-label={$_('ui_copy.routes_food_editor.scan_nutrition_label')}>
             <span class="material-symbols-rounded scan-icon" class:spin={scanningLabel}>
               {scanningLabel ? 'progress_activity' : 'document_scanner'}
             </span>
@@ -1222,7 +1223,7 @@
           in:slide|local={{ duration: $disableAnimations ? 0 : 180 }}
           out:slide|local={{ duration: $disableAnimations ? 0 : 140 }}>
           <label class="form-label">
-            {_kjMode ? 'Energy' : n.label} ({_kjMode ? 'kJ' : n.unit})
+            {_kjMode ? $_('nutrient_labels.energy') : nutrientLabel(n, $_)} ({_kjMode ? 'kJ' : n.unit})
             {#if (n.id === 'sodium' || n.id === 'salt') && food._derived && food._derived[n.id]}
               <span class="material-symbols-rounded" style="font-size:14px;color:var(--text-3);vertical-align:middle;margin-left:2px"
                 title={n.id === 'sodium' ? 'Auto-calculated from salt (× 400 mg/g)' : 'Auto-calculated from sodium (÷ 400)'}>calculate</span>

@@ -110,7 +110,12 @@
 
   $: pwScore = passwordStrength(new_password);
 
-  const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
+  const GENDERS = [
+    { value: 'Male', key: 'regional_display.gender_male' },
+    { value: 'Female', key: 'regional_display.gender_female' },
+    { value: 'Non-binary', key: 'regional_display.gender_nonbinary' },
+    { value: 'Prefer not to say', key: 'regional_display.gender_unspecified' },
+  ];
 
   let full_name  = '';
   let nickname   = '';
@@ -319,7 +324,7 @@
     <div class="avatar-section">
       <button class="avatar-btn" on:click={pickAvatar} disabled={uploading} title={$_('profile.change_photo')}>
         {#if avatar_url}
-          <img class="avatar-img" src={resolveAssetUrl(avatar_url)} alt="avatar" />
+          <img class="avatar-img" src={resolveAssetUrl(avatar_url)} alt={$_('ui_copy.routes_profile.avatar')} />
         {:else}
           <span class="material-symbols-rounded avatar-placeholder">person</span>
         {/if}
@@ -364,7 +369,7 @@
         <div class="select-wrap">
           <select class="select" bind:value={gender}>
             <option value="">{$_('profile.gender_unset')}</option>
-            {#each GENDERS as g}<option value={g}>{g}</option>{/each}
+            {#each GENDERS as g}<option value={g.value}>{$_(g.key)}</option>{/each}
           </select>
         </div>
       </div>
@@ -385,7 +390,7 @@
                 <div class="oidc-link-info">
                   <span class="oidc-link-name">{l.display_name || 'OIDC'}</span>
                   {#if l.last_login_at}
-                    <span class="oidc-link-meta text-3 text-sm">last sign-in {new Date(l.last_login_at).toLocaleDateString()}</span>
+                    <span class="oidc-link-meta text-3 text-sm">{$_('ui_copy.routes_profile.last_sign_in')} {new Date(l.last_login_at).toLocaleDateString()}</span>
                   {/if}
                 </div>
                 <button class="btn btn-ghost btn-sm" on:click={() => unlink(l.id)} disabled={unlinking === l.id}>
@@ -472,9 +477,9 @@
           <span class="security-label">{$_('login.biometric.sign_in_button')}</span>
           <div class="security-desc">
             {#if _biometricSupported}
-              Use fingerprint or face unlock instead of typing your password each time. Your password is still required on the first sign-in. Sign-in sessions stay valid for up to a year by default — admins can change this in <strong>Settings → Users → Session Duration</strong>.
+              {$_('ui_copy.routes_profile.use_fingerprint_or_face_unlock_instead_of')} <strong>{$_('ui_copy.routes_profile.settings_users_session_duration')}</strong>.
             {:else}
-              Set up a fingerprint or face unlock in <strong>Android Settings → Security</strong> first, then come back here.
+              {$_('ui_copy.routes_profile.set_up_a_fingerprint_or_face_unlock')} <strong>{$_('ui_copy.routes_profile.android_settings_security')}</strong> {$_('ui_copy.routes_profile.first_then_come_back_here')}
             {/if}
           </div>
         </div>

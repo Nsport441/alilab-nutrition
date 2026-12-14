@@ -40,7 +40,7 @@ test('the dock owns the fixed positioning and the sidebar offset', () => {
   const dock = cssBlock(app, '.bottom-dock');
   assert.match(dock, /position:\s*fixed/);
   assert.match(dock, /bottom:\s*0/);
-  assert.match(dock, /left:\s*var\(--sidebar-w/);
+  assert.match(dock, /inset-inline-start:\s*var\(--sidebar-w/);
   // The old per-bar offsets would now push relative children sideways.
   assert.doesNotMatch(app, /:global\(\.bottom-nav\)\s*\{[^}]*left:/);
   assert.doesNotMatch(app, /:global\(\.diary-bottom-bar\)\s*\{[^}]*left:/);

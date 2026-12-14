@@ -698,6 +698,7 @@ function _toOffProduct(row) {
     return {
       code: _coerceString(row.code),
       product_name: _coerceString(name),
+      product_name_fa: _extractLocalized(pn, 'fa', false),
       brands: _coerceString(row.brands),
       brands_tags: coerceList(row.brands_tags),
       categories: _coerceString(row.categories),
@@ -1005,7 +1006,7 @@ let _loggedExtractFallthrough = false;
  *  Preference order: requested lang → 'main' (OFF's canonical entry) →
  *  first entry with non-empty text. Returns '' if nothing usable.
  *  preferLang defaults to 'en'; could later read from the user's offSearchLanguage setting. */
-function _extractLocalized(list, preferLang = 'en') {
+function _extractLocalized(list, preferLang = 'en', allowFallback = true) {
   if (!Array.isArray(list) || list.length === 0) return '';
   const wantLang = String(preferLang || '').toLowerCase();
   const getLang = x => _coerceString(_readField(x, 'lang')
@@ -1016,6 +1017,7 @@ function _extractLocalized(list, preferLang = 'en') {
                       ?? _readField(x, 'name'));
   // Pass 1: requested lang. Pass 2: 'main'. Pass 3: any non-empty text.
   for (const x of list) { if (getLang(x) === wantLang) { const t = getText(x); if (t) return t; } }
+  if (!allowFallback) return '';
   for (const x of list) { if (getLang(x) === 'main')   { const t = getText(x); if (t) return t; } }
   for (const x of list) { const t = getText(x);          if (t) return t; }
 

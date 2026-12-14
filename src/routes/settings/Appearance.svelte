@@ -155,8 +155,8 @@
 <div class="section-body">
 
   <!-- Group: Theme & Color -->
-  <p class="settings-group-heading">Theme &amp; Color</p>
-  <p class="settings-group-sub">System theme and accent palette used across the app.</p>
+  <p class="settings-group-heading">{$_('ui_copy.routes_settings_appearance.theme_color')}</p>
+  <p class="settings-group-sub">{$_('ui_copy.routes_settings_appearance.system_theme_and_accent_palette_used_across')}</p>
   <div class="card settings-card">
     <div class="setting-row">
       <span class="setting-label">{$_('settings.appearance.theme')}</span>
@@ -194,8 +194,8 @@
   </div>
 
   <!-- Group: Navigation -->
-  <p class="settings-group-heading">Navigation</p>
-  <p class="settings-group-sub">How you get around the app and where you land on open.</p>
+  <p class="settings-group-heading">{$_('ui_copy.routes_settings_appearance.navigation')}</p>
+  <p class="settings-group-sub">{$_('ui_copy.routes_settings_appearance.how_you_get_around_the_app_and')}</p>
   <div class="card settings-card">
     <div class="setting-row">
       <span class="setting-label">{$_('settings.appearance.navigation_style')}</span>
@@ -227,16 +227,16 @@
     <div class="setting-divider"></div>
     <div class="setting-row">
       <div>
-        <span class="setting-label">Force Mobile Layout</span>
-        <div class="setting-desc">For users who prefer the compact phone-style layout on large screens. When on, the large-screen breakpoints (Diary right rail, Settings two-pane, week strip) are all disabled at every viewport width, and drag-to-copy meals is turned off. Keep this off to use the full large-screen experience.</div>
+        <span class="setting-label">{$_('ui_copy.routes_settings_appearance.force_mobile_layout')}</span>
+        <div class="setting-desc">{$_('ui_copy.routes_settings_appearance.for_users_who_prefer_the_compact_phone')}</div>
       </div>
       <Toggle checked={$forceMobileLayout} on:change={e => forceMobileLayout.set(e.detail)} />
     </div>
   </div>
 
   <!-- Group: Motion & Chrome -->
-  <p class="settings-group-heading">Motion &amp; Chrome</p>
-  <p class="settings-group-sub">Animation intensity and top-of-page banner treatment.</p>
+  <p class="settings-group-heading">{$_('ui_copy.routes_settings_appearance.motion_chrome')}</p>
+  <p class="settings-group-sub">{$_('ui_copy.routes_settings_appearance.animation_intensity_and_top_of_page_banner')}</p>
   <div class="card settings-card">
     <div class="setting-row">
       <span class="setting-label">{$_('settings_main.reduce_motion')}</span>
@@ -286,7 +286,7 @@
 </div>
 
 <!-- Custom color picker sheet -->
-<Sheet bind:open={showColorSheet} title="Custom Color">
+<Sheet bind:open={showColorSheet} title={$_('settings_main.custom_color')}>
   <div class="cp-body">
     <!-- Live preview -->
     <div class="cp-preview" style="background:{customColorHex}">
@@ -294,7 +294,7 @@
     </div>
     <!-- Hue slider -->
     <div class="cp-slider-group">
-      <label class="form-label">Hue</label>
+      <label class="form-label">{$_('ui_copy.routes_settings_appearance.hue')}</label>
       <div class="cp-slider-wrap">
         <input type="range" class="cp-slider cp-hue" min="0" max="360"
           bind:value={cpHue} on:input={cpUpdateFromSliders} />
@@ -341,7 +341,7 @@
       <label class="form-label">{$_('settings_color.hex_code')}</label>
       <div class="cp-hex-row">
         <span class="cp-hex-dot" style="background:{/^#[0-9a-fA-F]{6}$/.test(customHexInput) ? customHexInput : '#ccc'}"></span>
-        <input class="input" type="text" placeholder="#rrggbb" maxlength="7"
+        <input class="input" type="text" placeholder={$_('ui_copy.routes_settings_appearance.rrggbb')} maxlength="7"
           style="font-family:monospace;letter-spacing:0.05em;flex:1"
           bind:value={customHexInput}
           on:input={cpUpdateFromHex}

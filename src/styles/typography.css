@@ -17,3 +17,18 @@ h4 { font-size: 15px; font-weight: 600; line-height: 1.4; }
 .body-lg   { font-size: 16px; line-height: 1.6; }
 .body-md   { font-size: 15px; line-height: 1.5; }
 .body-sm   { font-size: 13px; line-height: 1.5; }
+
+.alilab-symbol {
+  background: #fff;
+  outline: 1px solid var(--border);
+}
+.alilab-wordmark {
+  color: var(--text-1);
+  font-weight: 750;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+:lang(fa) .alilab-wordmark {
+  letter-spacing: normal;
+  line-height: 1.55;
+}

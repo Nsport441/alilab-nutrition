@@ -547,7 +547,7 @@
           <select class="sc-select" bind:value={selectedEngine} on:change={onEngineChange}>
             <option value="zxing">@zxing/library</option>
             <option value="html5qr">html5-qrcode</option>
-            <option value="quagga2">quagga2</option>
+            <option value="quagga2">{$_('ui_copy.components_foods_barcode_scanner.quagga2')}</option>
           </select>
         </div>
         <div class="sc-field">
@@ -587,7 +587,7 @@
       <div class="scanner-actions">
         <button class="sc-btn" on:click={refresh}>
           <span class="material-symbols-rounded">refresh</span>
-          Refresh
+          {$_('meal_editor.ct_refresh.refresh')}
         </button>
         {#if torchVisible}
           <button class="sc-btn" class:sc-btn-torch={torchOn} on:click={toggleTorch}>

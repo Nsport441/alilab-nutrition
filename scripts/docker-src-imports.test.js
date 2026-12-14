@@ -11,11 +11,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, dirname, resolve, relative } from 'node:path';
+import { join, dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dockerfile = readFileSync(join(root, 'Dockerfile'), 'utf8');
+const repoPath = file => relative(root, file).split(sep).join('/');
 
 function* jsFiles(dir) {
   for (const name of readdirSync(dir)) {
@@ -35,12 +36,12 @@ function srcFilesReachedFromServer() {
   for (const file of jsFiles(join(root, 'server'))) {
     for (const [, spec] of readFileSync(file, 'utf8').matchAll(IMPORT)) {
       const target = resolve(dirname(file), spec);
-      if (relative(root, target).startsWith('src/')) queue.push([target, relative(root, file)]);
+      if (repoPath(target).startsWith('src/')) queue.push([target, repoPath(file)]);
     }
   }
   while (queue.length) {
     const [target, via] = queue.shift();
-    const rel = relative(root, target);
+    const rel = repoPath(target);
     if (found.has(rel)) continue;
     found.set(rel, via);
     for (const [, spec] of readFileSync(target, 'utf8').matchAll(IMPORT)) {

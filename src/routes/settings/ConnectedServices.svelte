@@ -33,7 +33,7 @@
   const OFF_LANGUAGE_OPTS = [
     ['en','English'],['fr','French'],['de','German'],['es','Spanish'],['it','Italian'],
     ['pt','Portuguese'],['nl','Dutch'],['pl','Polish'],['ru','Russian'],['ja','Japanese'],
-    ['zh','Chinese'],['ar','Arabic'],['ko','Korean']
+    ['zh','Chinese'],['ar','Arabic'],['fa','فارسی'],['ko','Korean']
   ];
   // Alphabetized (World stays first as the "no filter" default). Kept
   // aligned with the OFF regions where user demand actually shows up:
@@ -47,7 +47,7 @@
     'Mexico','Netherlands','New Zealand','Norway','Poland','Portugal','Singapore',
     'South Africa','South Korea','Spain','Sweden','Switzerland','United Kingdom',
     'United States'];
-  let offSearchLanguage = DB.getSetting('offSearchLanguage', 'en');
+  let offSearchLanguage = DB.getSetting('offSearchLanguage', 'auto');
   let offSearchCountry  = DB.getSetting('offSearchCountry',  'World');
   let offUploadCountry  = DB.getSetting('offUploadCountry',  'Auto');
   let offImportPortion  = DB.getSetting('offImportPortion',  'per100g');
@@ -612,13 +612,12 @@
         <div style="padding:12px 16px;display:flex;gap:10px;align-items:flex-start;background:color-mix(in srgb,#3b82f6 6%,transparent);border-left:3px solid #3b82f6">
           <span class="material-symbols-rounded" style="font-size:18px;color:#3b82f6;flex-shrink:0;margin-top:2px">info</span>
           <div class="setting-desc" style="margin:0;line-height:1.5">
-            Local Open Food Facts mirror is active. OFF data is
-            licensed under the
+            {$_('ui_copy.routes_settings_connected_services.local_open_food_facts_mirror_is_active')}
             <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener" class="about-link">Open Database License (ODbL)</a>.
             If you serve other users from this instance, share-alike
             obligations apply to your operation. See
             <a href="https://github.com/TraceApps/nutritrace/blob/main/LICENSES.md" target="_blank" rel="noopener" class="about-link">LICENSES.md</a>
-            for details.
+            {$_('ui_copy.routes_settings_connected_services.for_details')}
           </div>
         </div>
         <div class="setting-divider"></div>
@@ -661,6 +660,7 @@
         <span class="setting-label">{$_('settings.connected_services.off.search_language')}</span>
         <div class="select-wrap" style="width:120px">
           <select class="select sel-sm" bind:value={offSearchLanguage}>
+            <option value="auto">{$_('settings.connected_services.off.search_language_auto')}</option>
             {#each OFF_LANGUAGE_OPTS as [v,l]}<option value={v}>{l}</option>{/each}
           </select>
         </div>
@@ -719,7 +719,7 @@
           </button>
         </div>
         <button class="btn btn-primary" style="height:36px;font-size:13px;align-self:flex-start" on:click={saveOff}>
-          {#if offSaved}<span class="material-symbols-rounded" style="font-size:16px">check</span> Saved{:else}Save{/if}
+          {#if offSaved}<span class="material-symbols-rounded" style="font-size:16px">check</span> {$_('food_editor.saved')}{:else}{$_('common.save')}{/if}
         </button>
       </div>
     {/if}
@@ -739,8 +739,8 @@
       <div>
         <span class="setting-label">{$_('settings_integrations.enable_usda')}</span>
         <div class="setting-desc">
-          Search the USDA nutrition database when adding foods.
-          <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener" class="about-link">Get a free API key →</a>
+          {$_('ui_copy.routes_settings_connected_services.search_the_usda_nutrition_database_when_adding')}
+          <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener" class="about-link">{$_('ui_copy.routes_settings_connected_services.get_a_free_api_key')}</a>
         </div>
       </div>
       <Toggle checked={usdaEnabled} on:change={e => { usdaEnabled = e.detail; set('usdaEnabled', e.detail); }} />
@@ -748,7 +748,7 @@
     {#if usdaEnabled}
       <div class="setting-divider"></div>
       <div class="form-group" style="padding:10px 16px 14px">
-        <label class="form-label" for="usda-key">API Key</label>
+        <label class="form-label" for="usda-key">{$_('wizard_deep.api_key_ph')}</label>
         <input id="usda-key" class="input" type="text"
           placeholder={$_('wizard_deep.usda_key_ph')}
           bind:value={usdaApiKey}
@@ -771,7 +771,7 @@
     <div class="setting-row">
       <div>
         <span class="setting-label">{$_('settings_integrations.enable_mealie')}</span>
-        <div class="setting-desc">Import recipes from your self-hosted Mealie instance</div>
+        <div class="setting-desc">{$_('ui_copy.routes_settings_connected_services.import_recipes_from_your_self_hosted_mealie')}</div>
       </div>
       <Toggle checked={mealieEnabled} on:change={e => { mealieEnabled = e.detail; set('mealieEnabled', e.detail); }} />
     </div>
@@ -787,7 +787,7 @@
       </div>
       <div class="setting-divider"></div>
       <div class="form-group" style="padding:10px 16px">
-        <label class="form-label" for="mealie-api-token">API Token</label>
+        <label class="form-label" for="mealie-api-token">{$_('wizard_deep.mealie_token_ph')}</label>
         <div style="display:flex;gap:8px;align-items:center">
           {#if mealieShowToken}
             <input id="mealie-api-token" class="input" type="text"
@@ -840,17 +840,17 @@
       </div>
       <div class="setting-divider"></div>
       <div class="form-group" style="padding:10px 16px">
-        <label class="form-label" for="cooktrace-api-token">API Token</label>
+        <label class="form-label" for="cooktrace-api-token">{$_('wizard_deep.mealie_token_ph')}</label>
         <div style="display:flex;gap:8px;align-items:center">
           {#if cooktraceShowToken}
             <input id="cooktrace-api-token" class="input" type="text"
-              placeholder="ct_pat_..."
+              placeholder={$_('ui_copy.routes_settings_connected_services.ct_pat')}
               bind:value={cooktraceApiToken}
               on:blur={saveCooktrace}
               autocomplete="off" style="flex:1" />
           {:else}
             <input id="cooktrace-api-token" class="input" type="password"
-              placeholder="ct_pat_..."
+              placeholder={$_('ui_copy.routes_settings_connected_services.ct_pat')}
               bind:value={cooktraceApiToken}
               on:blur={saveCooktrace}
               autocomplete="off" style="flex:1" />
@@ -861,7 +861,7 @@
           </button>
         </div>
         <p class="setting-desc" style="margin-top:6px">
-          Mint on CookTrace: Settings, API Tokens, New Token, tick <code>read:recipes</code>. Copy the token immediately: it is shown once.
+          {$_('ui_copy.routes_settings_connected_services.mint_on_cooktrace_settings_api_tokens_new')} <code>read:recipes</code>. Copy the token immediately: it is shown once.
         </p>
       </div>
       <!-- Bulk import: onboarding shortcut for someone with a lot of CT
@@ -875,8 +875,8 @@
         <div class="form-group" style="padding:10px 16px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
             <div style="min-width:0;flex:1">
-              <span class="setting-label">Import All Recipes</span>
-              <div class="setting-desc">One-tap onboarding shortcut. Pulls every CookTrace recipe into your NutriTrace catalog and stamps each one with its CookTrace source so future edits sync via the recipe's own refresh banner. Safe to re-run: existing imports update in place instead of duplicating.</div>
+              <span class="setting-label">{$_('ui_copy.routes_settings_connected_services.import_all_recipes')}</span>
+              <div class="setting-desc">{$_('ui_copy.routes_settings_connected_services.one_tap_onboarding_shortcut_pulls_every_cooktrace')}</div>
             </div>
             <button class="btn btn-primary btn-sm" on:click={_ctBulkImport} disabled={ctBulkBusy} style="flex-shrink:0">
               {#if ctBulkBusy}
@@ -884,21 +884,21 @@
                 {ctBulkProgress.done}/{ctBulkProgress.total}
               {:else}
                 <span class="material-symbols-rounded" style="font-size:16px;vertical-align:middle;margin-right:4px">download</span>
-                Import All
+                {$_('ui_copy.routes_settings_connected_services.import_all')}
               {/if}
             </button>
           </div>
           {#if !ctBulkBusy && ctBulkLastResult}
             <p class="setting-desc" style="margin-top:8px;color:var(--text-2)">
-              Last run: {ctBulkLastResult.imported} imported, {ctBulkLastResult.updated} updated, {ctBulkLastResult.skipped} skipped.
+              {$_('ui_copy.routes_settings_connected_services.last_run')} {ctBulkLastResult.imported} {$_('ui_copy.routes_settings_connected_services.imported')} {ctBulkLastResult.updated} {$_('ui_copy.routes_settings_connected_services.updated')} {ctBulkLastResult.skipped} {$_('ui_copy.routes_settings_connected_services.skipped')}
             </p>
           {/if}
         </div>
         <div class="form-group" style="padding:10px 16px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
             <div style="min-width:0;flex:1">
-              <span class="setting-label">Import Pantry Items</span>
-              <div class="setting-desc">Bring your CookTrace pantry into NutriTrace's Foods library. Individual items and variants come across; generic parents (like "Flour" with a Bread-flour variant) are skipped because their variants already carry the real nutrition. Needs the <code>read:pantry</code> scope on your CookTrace token.</div>
+              <span class="setting-label">{$_('ui_copy.routes_settings_connected_services.import_pantry_items')}</span>
+              <div class="setting-desc">{$_('ui_copy.routes_settings_connected_services.bring_your_cooktrace_pantry_into_nutritrace_s')} <code>read:pantry</code> {$_('ui_copy.routes_settings_connected_services.scope_on_your_cooktrace_token')}</div>
             </div>
             <button class="btn btn-primary btn-sm" on:click={_ctBulkImportPantry} disabled={ctPantryBulkBusy} style="flex-shrink:0">
               {#if ctPantryBulkBusy}
@@ -906,15 +906,15 @@
                 {ctPantryBulkProgress.done}/{ctPantryBulkProgress.total}
               {:else}
                 <span class="material-symbols-rounded" style="font-size:16px;vertical-align:middle;margin-right:4px">kitchen</span>
-                Import Pantry
+                {$_('ui_copy.routes_settings_connected_services.import_pantry')}
               {/if}
             </button>
           </div>
           {#if !ctPantryBulkBusy && ctPantryBulkLastResult}
             <p class="setting-desc" style="margin-top:8px;color:var(--text-2)">
-              Last run: {ctPantryBulkLastResult.imported} imported, {ctPantryBulkLastResult.updated} updated, {ctPantryBulkLastResult.skipped} skipped.
+              {$_('ui_copy.routes_settings_connected_services.last_run')} {ctPantryBulkLastResult.imported} {$_('ui_copy.routes_settings_connected_services.imported')} {ctPantryBulkLastResult.updated} {$_('ui_copy.routes_settings_connected_services.updated')} {ctPantryBulkLastResult.skipped} {$_('ui_copy.routes_settings_connected_services.skipped')}
               {#if ctPantryBulkLastResult.collided}
-                <br />{ctPantryBulkLastResult.collided} already in your library (matched by barcode), left as-is.
+                <br />{ctPantryBulkLastResult.collided} {$_('ui_copy.routes_settings_connected_services.already_in_your_library_matched_by_barcode')}
               {/if}
             </p>
           {/if}

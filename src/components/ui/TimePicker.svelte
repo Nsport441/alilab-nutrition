@@ -1,14 +1,16 @@
 <script>
   import { closeOnBack } from '../../lib/back-stack.js';
   import { createEventDispatcher } from 'svelte';
-  import { _ } from 'svelte-i18n';
+  import { _, locale } from 'svelte-i18n';
   import { portal } from '../../lib/portal.js';
   import { timeFormat } from '../../stores/settings.js';
+  import { formatClockTime } from '../../lib/regional-format.js';
 
   export let value = '12:00'; // HH:MM (24h internal)
   export let label = '';
   export let placeholder = '';
   export let disabled = false;
+  export let exactMinutes = false;
 
   const dispatch = createEventDispatcher();
 
@@ -18,12 +20,14 @@
   let selAmPm = 'AM';
 
   $: is24 = $timeFormat === '24h';
+  $: number = new Intl.NumberFormat($locale || 'en', { useGrouping: false });
+  $: twoDigits = new Intl.NumberFormat($locale || 'en', { useGrouping: false, minimumIntegerDigits: 2 });
 
   // Parse value into hour/minute/ampm
-  function _parse(v) {
+  function _parse(v, use24) {
     const [h, m] = (v || '12:00').split(':').map(Number);
     selMinute = m || 0;
-    if (is24) {
+    if (use24) {
       selHour = h;
     } else {
       if (h === 0) { selHour = 12; selAmPm = 'AM'; }
@@ -33,44 +37,35 @@
     }
   }
 
-  $: _parse(value);
+  $: _parse(value, is24);
 
-  function _to24() {
-    let h;
-    if (is24) {
-      h = selHour;
-    } else {
-      h = selHour;
-      if (selAmPm === 'AM' && h === 12) h = 0;
-      else if (selAmPm === 'PM' && h !== 12) h += 12;
-    }
-    return `${String(h).padStart(2, '0')}:${String(selMinute).padStart(2, '0')}`;
+  function _to24(hour, minute, period, use24) {
+    const hour24 = use24 ? hour : hour % 12 + (period === 'PM' ? 12 : 0);
+    return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
   }
 
   function _confirm() {
-    value = _to24();
+    value = _to24(selHour, selMinute, selAmPm, is24);
     dispatch('change', value);
     open = false;
   }
 
-  function _display(v) {
-    if (!v && placeholder) return placeholder;
+  function _display(v, format, language) {
     const [h, m] = (v || '12:00').split(':').map(Number);
-    if (is24) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+    return formatClockTime(new Date(2000, 0, 1, h, m), format, language);
   }
 
   $: HOURS = is24
     ? Array.from({ length: 24 }, (_, i) => i)
     : [1,2,3,4,5,6,7,8,9,10,11,12];
-  const MINUTES = [0,5,10,15,20,25,30,35,40,45,50,55];
+  $: MINUTES = exactMinutes
+    ? Array.from({ length: 60 }, (_, i) => i)
+    : Array.from({ length: 12 }, (_, i) => i * 5);
 </script>
 
-<button class="tp-trigger" {disabled} on:click={() => { _parse(value); open = true; }}>
+<button class="tp-trigger" type="button" {disabled} on:click={() => { _parse(value, is24); open = true; }}>
   {#if label}<span class="tp-label">{label}</span>{/if}
-  <span class="tp-value" class:tp-placeholder={!value && placeholder}>{_display(value)}</span>
+  <span class="tp-value" class:tp-placeholder={!value && placeholder}>{!value && placeholder ? placeholder : _display(value, $timeFormat, $locale)}</span>
   <span class="material-symbols-rounded" style="font-size:18px;color:var(--text-3)">schedule</span>
 </button>
 
@@ -82,11 +77,7 @@
 
       <!-- Preview -->
       <div class="tp-preview">
-        {#if is24}
-          {String(selHour).padStart(2, '0')}:{String(selMinute).padStart(2, '0')}
-        {:else}
-          {selHour}:{String(selMinute).padStart(2, '0')} {selAmPm}
-        {/if}
+        {_display(_to24(selHour, selMinute, selAmPm, is24), $timeFormat, $locale)}
       </div>
 
       <!-- Hour / Minute / AM-PM columns -->
@@ -96,7 +87,7 @@
           <div class="tp-grid" class:tp-grid-4={!is24} class:tp-grid-6={is24}>
             {#each HOURS as h}
               <button class="tp-cell" class:tp-sel={selHour === h} on:click={() => selHour = h}>
-                {is24 ? String(h).padStart(2, '0') : h}
+                {is24 ? twoDigits.format(h) : number.format(h)}
               </button>
             {/each}
           </div>
@@ -104,9 +95,9 @@
 
         <div class="tp-col">
           <div class="tp-col-label">{$_('time_picker.minute')}</div>
-          <div class="tp-grid tp-grid-4">
+          <div class="tp-grid tp-grid-4" class:tp-grid-scroll={exactMinutes}>
             {#each MINUTES as m}
-              <button class="tp-cell" class:tp-sel={selMinute === m} on:click={() => selMinute = m}>{String(m).padStart(2, '0')}</button>
+              <button class="tp-cell" class:tp-sel={selMinute === m} on:click={() => selMinute = m}>{twoDigits.format(m)}</button>
             {/each}
           </div>
         </div>
@@ -115,8 +106,8 @@
           <div class="tp-col tp-col-ampm">
             <div class="tp-col-label">&nbsp;</div>
             <div class="tp-ampm">
-              <button class="tp-cell tp-cell-ampm" class:tp-sel={selAmPm === 'AM'} on:click={() => selAmPm = 'AM'}>AM</button>
-              <button class="tp-cell tp-cell-ampm" class:tp-sel={selAmPm === 'PM'} on:click={() => selAmPm = 'PM'}>PM</button>
+              <button class="tp-cell tp-cell-ampm" class:tp-sel={selAmPm === 'AM'} on:click={() => selAmPm = 'AM'}>{$_('time_picker.am')}</button>
+              <button class="tp-cell tp-cell-ampm" class:tp-sel={selAmPm === 'PM'} on:click={() => selAmPm = 'PM'}>{$_('time_picker.pm')}</button>
             </div>
           </div>
         {/if}
@@ -171,6 +162,7 @@
   .tp-grid { display: grid; gap: 4px; }
   .tp-grid-4 { grid-template-columns: repeat(4, 1fr); }
   .tp-grid-6 { grid-template-columns: repeat(6, 1fr); }
+  .tp-grid-scroll { max-height: 150px; overflow-y: auto; }
 
   .tp-cell {
     padding: 8px 4px; border-radius: var(--radius-md);

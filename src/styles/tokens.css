@@ -142,15 +142,27 @@
 /* --- Accent color palettes (data-accent attribute) --- */
 /* mint = default, no override needed */
 
-/* AliLab Brand System v1.0 — opt-in accent palette.
+/* AliLab Brand System v1.0 — default palette.
    Keep semantic and nutrient-specific colors independent. */
 [data-accent="alilab"] {
+  --bg:          #071C39;
+  --surface-1:   #102544;
+  --surface-2:   #162E50;
+  --surface-3:   #1C3A60;
+  --glass-surface: rgba(16, 37, 68, 0.92);
+  --theme-chrome: #071C39;
   --accent:      #15F7CC;
   --accent-2:    #0788FA;
   --accent-dim:  rgba(21, 247, 204, 0.15);
   --accent-text: #071C39;
 }
 [data-theme="light"][data-accent="alilab"] {
+  --bg:          #EAF4FF;
+  --surface-1:   #FFFFFF;
+  --surface-2:   #F0F7FF;
+  --surface-3:   #DCEAF8;
+  --text-1:      #102544;
+  --theme-chrome: #EAF4FF;
   --accent:      #084995;
   --accent-2:    #02245C;
   --accent-dim:  rgba(8, 73, 149, 0.12);

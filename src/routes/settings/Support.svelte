@@ -22,7 +22,7 @@
         <span class="material-symbols-rounded">coffee</span> Ko-fi
       </a>
       <a href="https://github.com/sponsors/TraceApps?metadata_app=nutritrace&metadata_from=app" target="_blank" rel="noopener" class="btn btn-secondary support-btn">
-        <span class="material-symbols-rounded">favorite</span> GitHub Sponsors
+        <span class="material-symbols-rounded">favorite</span> {$_('ui_copy.routes_settings_support.github_sponsors')}
       </a>
     </div>
   </div>

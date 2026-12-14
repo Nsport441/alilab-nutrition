@@ -129,7 +129,7 @@
     set('appriseUrl', _appriseUrl); set('appriseTag', _appriseTag);
     try {
       const { sendPush } = await import('../../lib/notifications.js');
-      await sendPush(_notifPushService, 'NutriTrace', 'Test notification, push service connected', 5);
+      await sendPush(_notifPushService, $_('notification_messages.test.title'), $_('notification_messages.test.body'), 5);
       _pushTestResult = 'ok';
       showSuccess($_('settings_notifications.toast.test_sent'));
     } catch (e) {
@@ -144,7 +144,7 @@
 
   <!-- Delivery setup -->
   <p class="settings-group-heading">{$_('settings_notifications.sections.delivery')}</p>
-  <p class="settings-group-sub">How notifications reach you: on-device pop-ups and optional third-party push service.</p>
+  <p class="settings-group-sub">{$_('ui_copy.components_settings_settings_notifications.how_notifications_reach_you_on_device_pop')}</p>
   <div class="card settings-card">
     {#if _notifPushService !== 'none'}
       <ConnectionStatus
@@ -241,7 +241,7 @@
 
   {#if _anyNotifEnabled}
     <p class="settings-group-heading">{$_('settings_notifications.sections.scheduled_reminders')}</p>
-    <p class="settings-group-sub">Recurring reminders at set times of day: water, meals, weigh-in, bedtime.</p>
+    <p class="settings-group-sub">{$_('ui_copy.components_settings_settings_notifications.recurring_reminders_at_set_times_of_day')}</p>
     <div class="card settings-card">
       <div class="setting-row">
         <div>
@@ -356,7 +356,7 @@
     </div>
 
     <p class="settings-group-heading">{$_('settings_notifications.sections.alerts_summaries')}</p>
-    <p class="settings-group-sub">Milestone alerts and periodic summary reports.</p>
+    <p class="settings-group-sub">{$_('ui_copy.components_settings_settings_notifications.milestone_alerts_and_periodic_summary_reports')}</p>
     <div class="card settings-card">
       <div class="setting-row">
         <div>

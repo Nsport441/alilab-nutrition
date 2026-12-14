@@ -1,4 +1,5 @@
 <script>
+  import { _ } from 'svelte-i18n';
   /**
    * Diary → right column → Water widget.
    *
@@ -82,16 +83,16 @@
 <section class="water-widget card">
   <header class="ww-header">
     <span class="material-symbols-rounded ww-icon">water_drop</span>
-    <span class="ww-title">Water</span>
-    <span class="ww-total">{displayTotal} <span class="ww-of">of {displayGoal}</span></span>
+    <span class="ww-title">{$_('settings.water.section')}</span>
+    <span class="ww-total">{displayTotal} <span class="ww-of">{$_('regional_display.of_goal', { values: { goal: displayGoal } })}</span></span>
     {#if onOpen}
-      <button class="ww-open" on:click={onOpen} title="Open water sheet" aria-label="Open water sheet">
+      <button class="ww-open" on:click={onOpen} title={$_('ui_copy.components_diary_water_widget.open_water_sheet')} aria-label={$_('ui_copy.components_diary_water_widget.open_water_sheet')}>
         <span class="material-symbols-rounded">open_in_full</span>
       </button>
     {/if}
   </header>
 
-  <div class="ww-bar-track" title="{pct}%">
+  <div class="ww-bar-track" title={$_('ui_copy.components_diary_water_widget.pct', { values: { pct } })}>
     {#key _pulseKey}
       <div class="ww-bar-fill ww-bar-fill-pulse" style="width:{pct}%"></div>
     {/key}
@@ -104,7 +105,7 @@
       </button>
     {/each}
     <button class="ww-btn ww-btn-ghost ww-btn-full" on:click={openCustom} class:active={customOpen}>
-      + Custom
+      {$_('ui_copy.components_diary_water_widget.custom')}
     </button>
   </div>
 
@@ -120,7 +121,7 @@
         placeholder={unit === 'ml' ? 'ml' : unit === 'oz' ? 'fl oz' : unit}
         class="input ww-custom-input"
       />
-      <button class="ww-custom-save btn btn-primary" on:click={commitCustom}>Add</button>
+      <button class="ww-custom-save btn btn-primary" on:click={commitCustom}>{$_('diary.quick_calories.add')}</button>
     </div>
   {/if}
 
@@ -133,8 +134,8 @@
           <button
             class="ww-log-remove"
             on:click={() => onRemove(i)}
-            title="Remove this entry"
-            aria-label="Remove entry"
+            title={$_('ui_copy.components_diary_water_widget.remove_this_entry')}
+            aria-label={$_('diary.edit_item.remove_qc_entry')}
           >
             <span class="material-symbols-rounded">close</span>
           </button>

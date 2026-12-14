@@ -16,6 +16,7 @@
   import { reloadSettingStores } from './stores/settings.js';
   import { navStyle, applyAccentColor, accentColor, applyAppearance, appearance, disableAnimations, sidebarPersistent, language, pageBanners, bannerStyle, bannerAnimation, forceMobileLayout } from './stores/settings.js';
   import { locale, _ } from 'svelte-i18n';
+  import { normalizeLocale } from './i18n/index.js';
   import { currentUser, userMgmtActive, setupRequired, loadAuthState, handleOidcCallback } from './stores/auth.js';
   import { needsNativeSetup, isNative, getNativeMode, getServerUrl, apiUrl, getAuthToken } from './lib/platform.js';
   import { describeConnectionIssue } from './lib/connection-message.js';
@@ -193,7 +194,8 @@
   // Drive svelte-i18n's active locale from the user's saved language setting.
   // Fires on mount + on every change, so picking a new value in the Settings
   // dropdown immediately re-renders all $_ calls in the running app.
-  $: if ($language) locale.set($language);
+  $: if ($language) locale.set(normalizeLocale($language));
+  $: if ($locale) document.title = $_('brand.name');
   import NativeSetup from './routes/NativeSetup.svelte';
 
   // Show native setup wizard before anything else on first Android launch
@@ -886,7 +888,7 @@
     <button
       class="hamburger"
       on:click={() => sidebarOpen = !sidebarOpen}
-      aria-label="Open menu"
+      aria-label={$_('ui_copy.app.open_menu')}
     >
       <span class="material-symbols-rounded">menu</span>
       {#if (_syncModeActive && !_serverReachable) || _webOffline}
@@ -1031,7 +1033,7 @@
   .hamburger {
     position: fixed;
     top: calc(var(--safe-top) + 10px);
-    left: 12px;
+    inset-inline-start: 12px;
     width: 40px; height: 40px;
     border-radius: var(--radius-md);
     /* Translucent backdrop-blur pill so the button reads cleanly over the
@@ -1056,11 +1058,11 @@
   :global(.page-transition) {
     position: fixed;
     top: 0;
-    left: var(--sidebar-w, 0px);
-    right: 0;
+    inset-inline-start: var(--sidebar-w, 0px);
+    inset-inline-end: 0;
     bottom: 0;
     overflow-y: auto;
-    transition: left 0.25s ease;
+    transition: inset-inline-start 0.25s ease;
   }
   /* Bottom dock (see the markup). One column anchored to the bottom and
      offset past a pinned sidebar. The dock ignores pointer events so it
@@ -1068,14 +1070,14 @@
      them back. */
   .bottom-dock {
     position: fixed;
-    left: var(--sidebar-w, 0px);
-    right: 0;
+    inset-inline-start: var(--sidebar-w, 0px);
+    inset-inline-end: 0;
     bottom: 0;
     z-index: 50;
     display: flex;
     flex-direction: column;
     pointer-events: none;
-    transition: left 0.25s ease;
+    transition: inset-inline-start 0.25s ease;
   }
   .bottom-dock > :global(*) { pointer-events: auto; }
   /* Without the tab bar, the page bar reaches the screen edge and clears
@@ -1087,7 +1089,7 @@
   .conn-badge {
     position: absolute;
     top: -2px;
-    right: -2px;
+    inset-inline-end: -2px;
     width: 16px;
     height: 16px;
     border-radius: 50%;
@@ -1119,8 +1121,8 @@
   .sync-connection-banner {
     position: fixed;
     top: calc(var(--safe-top) + 60px);
-    left: calc(var(--sidebar-w, 0px) + 12px);
-    right: 12px;
+    inset-inline-start: calc(var(--sidebar-w, 0px) + 12px);
+    inset-inline-end: 12px;
     z-index: 250;
     display: flex;
     align-items: center;
@@ -1133,7 +1135,7 @@
     box-shadow: var(--shadow-lg);
     font-size: 12px;
     font-weight: 500;
-    transition: left 0.25s ease;
+    transition: inset-inline-start 0.25s ease;
   }
   .sync-connection-icon {
     flex: 0 0 auto;
@@ -1177,7 +1179,7 @@
   .pull-sync-indicator {
     position: fixed;
     top: calc(var(--safe-top) + 8px);
-    left: calc(var(--sidebar-w, 0px) + (100vw - var(--sidebar-w, 0px)) / 2);
+    inset-inline-start: calc(var(--sidebar-w, 0px) + (100vw - var(--sidebar-w, 0px)) / 2 - 18px);
     z-index: 251;
     width: 36px;
     height: 36px;

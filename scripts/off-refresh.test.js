@@ -106,7 +106,7 @@ test('the food passed in is not modified', () => {
 // the method is lifted out of its source; if its shape changes this fails
 // loudly rather than passing quietly.
 function realMapper() {
-  const src = read('../src/lib/api.js');
+  const src = read('../src/lib/api.js').replace(/\r\n/g, '\n');
   const head = src.match(/\n  _mapOFFProduct\(p[^)]*\) \{/);
   assert.ok(head, 'api.js still has _mapOFFProduct');
   const a = head.index + head[0].length;

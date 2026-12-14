@@ -213,10 +213,10 @@
       diary.forEach(day => {
         (day.items || []).forEach(item => {
           const n = Nutrition.calculate(item);
-          csv += `${day.date},${item.meal||0},"${item.name||''}",${item.portion||100},${item.unit||'g'},${Math.round(n.calories||0)},${(n.fat||0).toFixed(1)},${(n.carbohydrates||0).toFixed(1)},${(n.proteins||0).toFixed(1)}\n`;
+          csv += `${day.date},${item.meal||0},${_csvEscape(item.name || '')},${item.portion||100},${item.unit||'g'},${Math.round(n.calories||0)},${(n.fat||0).toFixed(1)},${(n.carbohydrates||0).toFixed(1)},${(n.proteins||0).toFixed(1)}\n`;
         });
       });
-      const blob = new Blob([csv], { type: 'text/csv' });
+      const blob = new Blob([/[\u0600-\u06ff]/.test(csv) ? '\uFEFF' : '', csv], { type: 'text/csv;charset=utf-8' });
       _downloadBlob(blob, `nutritrace-diary-${new Date().toISOString().slice(0,10)}.csv`);
       showSuccess($_('settings_import_export.toast.csv_exported'));
     } catch(e) { showError($_('settings_import_export.toast.export_failed_prefix', { values: { error: e.message } })); }
@@ -274,7 +274,7 @@
         });
       });
       const csv = lines.join('\n') + '\n';
-      const blob = new Blob([csv], { type: 'text/csv' });
+      const blob = new Blob([/[\u0600-\u06ff]/.test(csv) ? '\uFEFF' : '', csv], { type: 'text/csv;charset=utf-8' });
       _downloadBlob(blob, `nutritrace-diary-full-${new Date().toISOString().slice(0,10)}.csv`);
       showSuccess($_('settings_import_export.toast.csv_exported'));
     } catch(e) { showError($_('settings_import_export.toast.export_failed_prefix', { values: { error: e.message } })); }
@@ -304,7 +304,7 @@
           r.is_template ? 1 : 0,
         ].join(',') + '\n';
       });
-      const blob = new Blob([csv], { type: 'text/csv' });
+      const blob = new Blob([/[\u0600-\u06ff]/.test(csv) ? '\uFEFF' : '', csv], { type: 'text/csv;charset=utf-8' });
       _downloadBlob(blob, `nutritrace-activity-${new Date().toISOString().slice(0,10)}.csv`);
       showSuccess($_('settings_import_export.toast.activity_csv_exported'));
     } catch(e) { showError($_('settings_import_export.toast.export_failed_prefix', { values: { error: e.message } })); }
@@ -314,7 +314,7 @@
 <div class="section-body">
   <!-- Import card -->
   <p class="settings-group-heading">{$_('settings_import_export.sections.import')}</p>
-  <p class="settings-group-sub">Pull data in: bulk-add foods by barcode list, or restore a NutriTrace JSON export.</p>
+  <p class="settings-group-sub">{$_('ui_copy.components_settings_settings_import_export.pull_data_in_bulk_add_foods_by')}</p>
   <div class="card settings-card">
     <button class="setting-row setting-action" on:click={openBulkImport}>
       <span class="material-symbols-rounded si" style="color:var(--accent)">playlist_add</span>
@@ -337,7 +337,7 @@
 
   <!-- Export card -->
   <p class="settings-group-heading">{$_('settings_import_export.sections.export')}</p>
-  <p class="settings-group-sub">Portable JSON snapshot or CSV of your diary or activity log.</p>
+  <p class="settings-group-sub">{$_('ui_copy.components_settings_settings_import_export.portable_json_snapshot_or_csv_of_your')}</p>
   <div class="card settings-card">
     <button class="setting-row setting-action" on:click={exportBackup}>
       <span class="material-symbols-rounded si" style="color:var(--accent)">download</span>

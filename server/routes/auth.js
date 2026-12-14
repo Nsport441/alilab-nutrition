@@ -7,7 +7,7 @@ import db from '../db.js';
 import { wrap } from '../logger.js';
 import { signToken, sessionMaxAge, userMgmtActive, requireAuth, requireAdmin } from '../middleware/auth.js';
 import { listProviders as oidcListProviders, publicProvider as oidcPublicProvider, isPasswordLoginEnabled, listUserLinks } from '../lib/oidc.js';
-import { sendPasswordReset, sendInvite, isEmailConfigured } from '../email.js';
+import { emailLanguage, sendPasswordReset, sendInvite, isEmailConfigured } from '../email.js';
 import { estimate as estimatePasswordStrength, STRONG_MIN_SCORE } from '../lib/password-strength.js';
 import { claimAnonymousData, purgeUnreferencedUserData, purgeUserRows } from '../lib/claim-anonymous-data.js';
 import { ownerOrOptIn } from '../lib/outbound-policy.js';
@@ -455,7 +455,7 @@ router.post('/forgot-password', rateLimitLogin, wrap(async (req, res) => {
 
   const baseUrl = linkBase(req);
   try {
-    if (baseUrl) await sendPasswordReset(user.email, `${baseUrl}/#/reset-password?token=${token}`);
+    if (baseUrl) await sendPasswordReset(user.email, `${baseUrl}/#/reset-password?token=${token}`, emailLanguage(user.id));
   } catch (e) {
     // Don't surface email-send errors to the client — it would leak existence.
     // The token is still issued; the admin can investigate the email backend.
@@ -509,7 +509,7 @@ router.post('/invite', requireAuth, requireAdmin, wrap(async (req, res) => {
   if (email && isEmailConfigured()) {
     const inviter = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
     const inviterName = inviter?.nickname || inviter?.full_name || inviter?.username || 'An admin';
-    await sendInvite(email, inviteUrl, inviterName);
+    await sendInvite(email, inviteUrl, inviterName, emailLanguage(req.user.id));
     res.json({ ok: true, sent: true, inviteUrl });
   } else {
     res.json({ ok: true, sent: false, inviteUrl });

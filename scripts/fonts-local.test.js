@@ -6,12 +6,13 @@
  * uses, so a browser still downloads only the scripts a page needs and a new
  * translation needs no font work.
  */
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const FONTS = join(ROOT, 'public/fonts');
 const css = readFileSync(join(FONTS, 'fonts.css'), 'utf8');
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
@@ -30,7 +31,7 @@ test('the page loads the local font stylesheet for everyone', () => {
 });
 
 test('every font file the stylesheet references exists', () => {
-  const refs = [...css.matchAll(/url\(\.\/([^)]+)\)/g)].map((m) => m[1]);
+  const refs = [...css.matchAll(/url\((['"]?)\.\/([^'")]+)\1\)/g)].map((m) => m[2]);
   assert.ok(refs.length >= 7, `expected the subset files (${refs.length})`);
   assert.deepEqual(refs.filter((f) => !existsSync(join(FONTS, f))), []);
 });
@@ -45,7 +46,8 @@ test('the script subsets are all declared with their unicode-range', () => {
   for (const subset of ['latin', 'latin-ext', 'cyrillic', 'cyrillic-ext', 'greek', 'greek-ext', 'vietnamese']) {
     assert.ok(css.includes(`inter-${subset}.woff2`), `Inter ${subset}`);
   }
-  const faces = css.split('@font-face').filter((b) => /url\(/.test(b));
-  const noRange = faces.filter((b) => !/unicode-range:/.test(b) && !/Material Symbols/.test(b));
-  assert.deepEqual(noRange.map((b) => (b.match(/font-family: '([^']+)'/) || [])[1]), [], 'every text face declares a range');
+  // Inter is served in script subsets. Vazirmatn and Material Symbols
+  // each use one full font file.
+  const faces = css.split('@font-face').filter((b) => /font-family: 'Inter'/.test(b));
+  for (const face of faces) assert.match(face, /unicode-range:/, 'every Inter subset declares a range');
 });

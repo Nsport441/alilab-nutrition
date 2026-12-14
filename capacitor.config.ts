@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.nutritrace.app',
-  appName: 'NutriTrace',
+  appName: 'AliLab Nutrition',
   webDir: 'dist',
   // In dev, point to your local Vite dev server for live-reload on device
   // Uncomment and set your machine's LAN IP when doing native dev builds:
@@ -59,8 +59,8 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 1200,
       launchAutoHide: true,
-      backgroundColor: '#0A0B0F',
-      androidSplashResourceName: 'splash',
+      backgroundColor: '#071C39',
+      androidSplashResourceName: 'alilab_splash',
       showSpinner: false,
     },
     Keyboard: {
@@ -68,7 +68,7 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       style: 'dark',
-      backgroundColor: '#0A0B0F',
+      backgroundColor: '#071C39',
     },
     CapacitorSQLite: {
       iosDatabaseLocation: 'Library/CapacitorDatabase',

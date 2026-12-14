@@ -67,7 +67,7 @@
 .select-wrap::after {
   content: "";
   position: absolute;
-  right: 14px;
+  inset-inline-end: 14px;
   top: 50%;
   transform: translateY(-50%);
   width: 0; height: 0;
@@ -96,10 +96,10 @@
 .input-unit-wrap {
   position: relative;
 }
-.input-unit-wrap .input { padding-right: 52px; }
+.input-unit-wrap .input { padding-inline-end: 52px; }
 .input-unit {
   position: absolute;
-  right: var(--space-4);
+  inset-inline-end: var(--space-4);
   top: 50%;
   transform: translateY(-50%);
   font-size: 13px;
@@ -120,13 +120,13 @@
 }
 .search-input-wrap .material-symbols-rounded.icon-search {
   position: absolute;
-  left: var(--space-3);
+  inset-inline-start: var(--space-3);
   color: var(--text-3);
   font-size: 20px;
   pointer-events: none;
 }
 .search-input-wrap .input {
-  padding-left: 40px;
+  padding-inline-start: 40px;
   background: transparent;
   border: none;
   border-radius: 0;

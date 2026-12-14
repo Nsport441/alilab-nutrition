@@ -19,7 +19,7 @@ const worker = read('../android/app/src/main/java/com/nutritrace/app/HealthConne
 const port = read('../android/app/src/main/java/com/nutritrace/app/SleepDerivation.kt');
 
 test('the Kotlin fixture test is generated from the current fixtures', () => {
-  assert.equal(readFileSync(OUT, 'utf8'), render(),
+  assert.equal(readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n'), render(),
     'fixtures changed: run `node scripts/gen-sleep-kotlin-test.mjs` and commit the result');
 });
 
