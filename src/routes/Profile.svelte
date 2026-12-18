@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { onMount } from 'svelte';
   import { pop, location } from 'svelte-spa-router';
 
@@ -302,6 +303,7 @@
         <span class="material-symbols-rounded">arrow_back</span>
       </button>
       <h2 class="page-title">{$_('profile.title')}</h2>
+      <PageGuide topic="settings.profile" />
       <button class="btn btn-primary" on:click={save} disabled={saving}>
         {saving ? $_('common.saving') : $_('common.save')}
       </button>

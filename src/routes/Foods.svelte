@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { onMount, onDestroy, tick } from 'svelte';
   import { push, location } from 'svelte-spa-router';
   import { _, locale } from 'svelte-i18n';
@@ -2010,6 +2011,7 @@
       <h1 class="select-mode-title">{manageSelected.size} {$_('ui_copy.routes_foods.selected')}</h1>
     {:else}
       <h1>{$_('routes.foods.title')}</h1>
+      <PageGuide topic="foods" />
       <button class="btn-icon accent" on:click={() => {
         if (activeTab === 0) openEditor(null, 'foodList');
         else if (activeTab === 1) openMealEditor(null, false);

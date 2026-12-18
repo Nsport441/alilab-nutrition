@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { formatDiaryDate } from '../lib/regional-format.js';
   import { statisticsCalendarRange, statisticsCsv, statisticsMetricLabel, statisticsTimelineMonths } from '../lib/statistics-format.js';
   import DatePicker from '../components/ui/DatePicker.svelte';
@@ -919,6 +920,7 @@
 <div class="page-shell">
   <header class="page-header" class:banner-gradient={$bannerStyle === 'gradient'} class:banner-animated={$bannerStyle === 'animated'}>
     <h1>{$_('routes.statistics.title')}</h1>
+    <PageGuide topic="statistics" />
   </header>
 
   <div class="stats-body">

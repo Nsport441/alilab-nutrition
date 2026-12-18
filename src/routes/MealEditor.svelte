@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, tick } from 'svelte';
   import { pop } from 'svelte-spa-router';
@@ -919,6 +920,7 @@
       <span class="material-symbols-rounded">arrow_back</span>
     </button>
     <h2 class="editor-title">{_readOnly ? `Shared by ${meal._shared_by}` : `${meal.id ? 'Edit' : 'New'} ${isRecipe ? 'Recipe' : 'Meal'}`}</h2>
+    <PageGuide topic="mealEditor" />
     {#if meal.id && !_readOnly}
       <button class="btn-icon fav-btn" class:on={!!meal.favorite}
         on:click={() => { meal.favorite = meal.favorite ? 0 : 1; meal = meal; }}
@@ -1460,7 +1462,7 @@
     border-bottom: 1px solid var(--border); background: var(--surface-1);
     position: sticky; top: 0; z-index: 10;
   }
-  .editor-title { font-size: 17px; font-weight: 600; flex: 1; }
+  .editor-title { font-size: 17px; font-weight: 600; flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .fav-btn { color: var(--text-3); }
   .fav-btn.on { color: var(--macro-protein, #ec4899); }
   .editor-content { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; padding-bottom: 32px; }

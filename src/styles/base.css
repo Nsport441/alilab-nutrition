@@ -146,6 +146,18 @@ input, select, textarea { font-family: inherit; }
   align-items: center;
 }
 
+.page-guide-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.page-guide-heading h1 {
+  flex: 0 1 auto;
+}
+
 /* Gradient variant — accent-tinted background, static. */
 .page-header.banner-gradient {
   background:

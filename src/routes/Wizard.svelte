@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import LanguageSelect from '../components/ui/LanguageSelect.svelte';
   import { closeOnBack } from '../lib/back-stack.js';
   import { push } from 'svelte-spa-router';
@@ -489,6 +490,7 @@
   <!-- Skip button -->
   <div class="wizard-topbar">
     <LanguageSelect />
+    <PageGuide topic="wizard" labeled />
     {#if step > 0 && step < ALL_STEPS.length - 1 && !(_forceAccountCreation && !$userMgmtActive)}
       <button class="btn btn-ghost wizard-skip" on:click={() => skipSetupConfirm = true}>{$_('wizard.nav.skip')}</button>
     {:else}

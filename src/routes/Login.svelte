@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import LanguageSelect from '../components/ui/LanguageSelect.svelte';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
@@ -196,6 +197,7 @@
     <div class="login-logo">
       <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt="" class="logo-img alilab-symbol" />
       <h1 class="login-title alilab-wordmark">{$_('brand.name')}</h1>
+      <PageGuide topic="login" labeled />
       <p class="text-3 text-sm">{$_('login.subtitle')}</p>
     <LanguageSelect />
     </div>

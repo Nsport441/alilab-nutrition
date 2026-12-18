@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { onMount } from 'svelte';
   import { push, querystring } from 'svelte-spa-router';
   import { _ } from 'svelte-i18n';
@@ -65,6 +66,7 @@
     <div class="login-logo">
       <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt={$_('brand.name')} class="logo-img alilab-symbol" />
       <h1 class="login-title alilab-wordmark">{$_('reset_password.title')}</h1>
+      <PageGuide topic="resetPassword" labeled />
     </div>
 
     {#if validating}

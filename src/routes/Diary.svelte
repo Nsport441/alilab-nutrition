@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { formatClockTime, formatDiaryDate, mealLabel, nutrientLabel, quickCaloriesLabel } from '../lib/regional-format.js';
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, onDestroy, tick } from 'svelte';
@@ -1930,7 +1931,10 @@
     {#if selectMode}
       <h1 class="select-mode-title">{selectedItems.size} {$_('ui_copy.routes_diary.selected')}</h1>
     {:else}
-      <h1>{$_('routes.diary.title')}</h1>
+      <div class="page-guide-heading">
+        <h1>{$_('routes.diary.title')}</h1>
+        <PageGuide topic="diary" />
+      </div>
     {/if}
   </header>
 

@@ -6,6 +6,7 @@
 </script>
 
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   // Thin router shell. All 25 (26 counting About) section bodies live in
   // routes/settings/*.svelte and are dispatched to via svelte:component
   // when the URL is /settings/<slug>. The /settings index just renders
@@ -733,6 +734,7 @@
       {:else}
         <h1>{$_('routes.settings.title')}</h1>
       {/if}
+      <PageGuide topic={currentSection ? 'settings.' + currentSection : 'settings'} />
     </header>
 
     <!-- Search bar renders on every settings view (index AND

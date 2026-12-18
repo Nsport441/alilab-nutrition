@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, onDestroy, tick } from 'svelte';
   import { _, locale } from 'svelte-i18n';
@@ -1303,7 +1304,10 @@
 <div class="page-shell wl-shell">
   <!-- Header -->
   <header class="page-header" class:banner-gradient={$bannerStyle === 'gradient'} class:banner-animated={$bannerStyle === 'animated'}>
-    <h1>{$_('routes.wellness.title')}</h1>
+    <div class="page-guide-heading">
+      <h1>{$_('routes.wellness.title')}</h1>
+      <PageGuide topic="wellness" />
+    </div>
   </header>
 
   <!-- Fixed sync buttons — portalled to body so position:fixed is viewport-relative -->

@@ -1,4 +1,5 @@
 <script>
+  import PageGuide from '../components/ui/PageGuide.svelte';
   import { push } from 'svelte-spa-router';
   import { _ } from 'svelte-i18n';
   import { apiUrl, resolveAssetUrl, iconUrl } from '../lib/platform.js';
@@ -35,6 +36,7 @@
     <div class="login-logo">
       <img src={iconUrl('/icons/alilab-nutrition-192.png')} alt={$_('brand.name')} class="logo-img alilab-symbol" />
       <h1 class="login-title alilab-wordmark">{$_('forgot_password.title')}</h1>
+      <PageGuide topic="recovery" labeled />
     </div>
 
     {#if sent}
